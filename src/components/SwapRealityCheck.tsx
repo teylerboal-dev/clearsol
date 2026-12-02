@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { COPY, type Lang } from '../lib/i18n';
 import { estimateSwapImpact, formatTokenAmount, formatUsd } from '../lib/safety';
 
 interface SwapRealityCheckProps {
@@ -7,6 +8,7 @@ interface SwapRealityCheckProps {
   priceUsd: number | null;
   poolLiquidityUsd: number | null;
   solPriceUsd: number | null;
+  lang: Lang;
 }
 
 const QUICK_USD = [25, 100, 500, 2500];
@@ -16,7 +18,9 @@ export function SwapRealityCheck({
   priceUsd,
   poolLiquidityUsd,
   solPriceUsd,
+  lang,
 }: SwapRealityCheckProps) {
+  const t = COPY[lang];
   const [mode, setMode] = useState<'usd-to-token' | 'token-to-usd'>('usd-to-token');
   const [amountInput, setAmountInput] = useState('100');
 
@@ -29,8 +33,8 @@ export function SwapRealityCheck({
   }, [numericInput, mode, priceUsd]);
 
   const estimate = useMemo(
-    () => estimateSwapImpact(effectiveUsd, priceUsd, poolLiquidityUsd, solPriceUsd, symbol),
-    [effectiveUsd, priceUsd, poolLiquidityUsd, solPriceUsd, symbol],
+    () => estimateSwapImpact(effectiveUsd, priceUsd, poolLiquidityUsd, solPriceUsd, symbol, lang),
+    [effectiveUsd, priceUsd, poolLiquidityUsd, solPriceUsd, symbol, lang],
   );
 
   const toggleMode = () => {
@@ -48,14 +52,12 @@ export function SwapRealityCheck({
     <section className="panel">
       <div className="panel-head">
         <div>
-          <h3 className="panel-title">Before You Swap — Dollar &amp; Slippage Check</h3>
-          <p className="panel-sub">
-            See what an amount is really worth and whether your order is too big for this token’s pool depth.
-          </p>
+          <h3 className="panel-title">{t.swapTitle}</h3>
+          <p className="panel-sub">{t.swapSub}</p>
         </div>
         <button type="button" className="btn-outline" onClick={toggleMode}>
           <ArrowLeftRight size={14} />
-          {mode === 'usd-to-token' ? `Price in ${symbol}` : 'Price in USD'}
+          {mode === 'usd-to-token' ? t.swapToToken(symbol) : t.swapToUsd}
         </button>
       </div>
 
@@ -76,7 +78,7 @@ export function SwapRealityCheck({
 
       <div className="swap-grid">
         <label className="field">
-          <span>{mode === 'usd-to-token' ? 'If you spend (USD)' : `Amount of ${symbol}`}</span>
+          <span>{mode === 'usd-to-token' ? t.swapSpendUsd : t.swapHaveToken(symbol)}</span>
           <input
             type="number"
             min="0"
@@ -89,7 +91,7 @@ export function SwapRealityCheck({
 
         <div className="swap-result-box">
           <span className="swap-result-label">
-            {mode === 'usd-to-token' ? `Estimated ${symbol} received` : 'Real US Dollar Value'}
+            {mode === 'usd-to-token' ? t.swapEstReceive(symbol) : t.swapRealUsd}
           </span>
           <strong className="swap-result-primary tabular">
             {estimate
@@ -100,7 +102,7 @@ export function SwapRealityCheck({
           </strong>
           {estimate?.solEquivalent !== null && estimate && (
             <span className="swap-result-sub tabular">
-              ≈ {formatTokenAmount(estimate.solEquivalent)} SOL at live CoinGecko rate
+              ≈ {formatTokenAmount(estimate.solEquivalent)} SOL · {t.swapSolRate}
             </span>
           )}
         </div>
@@ -118,8 +120,12 @@ export function SwapRealityCheck({
             )}
             <strong>
               {estimate.estimatedImpactPct !== null
-                ? `Estimated Pool Price Impact: ${estimate.estimatedImpactPct < 0.01 ? '<0.01' : estimate.estimatedImpactPct.toFixed(2)}%`
-                : 'Pool Impact Unavailable'}
+                ? t.swapImpactLabel(
+                    estimate.estimatedImpactPct < 0.01
+                      ? '<0.01'
+                      : estimate.estimatedImpactPct.toFixed(2),
+                  )
+                : t.swapImpactUnknown}
             </strong>
           </div>
           <p>{estimate.guidance}</p>

@@ -159,7 +159,11 @@ describe('computePriceReality & estimateSwapImpact', () => {
     });
     expect(text).toContain('Bonk (BONK)');
     expect(text).toContain('100/100');
-    expect(text).toContain('Revoked (Safe)');
+    expect(text).toContain('No (Locked)');
+
+    const zhReport = evaluateTokenSafety(baseMint, baseMarket, 'zh');
+    expect(zhReport.headline).toContain('绿灯');
+    expect(zhReport.checks[0].question).toContain('增发');
   });
 });
 

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
-import { Check, Copy, ExternalLink, QrCode } from 'lucide-react';
+import { Check, Copy, ExternalLink, QrCode, Sparkles } from 'lucide-react';
+import { COPY, type Lang } from '../lib/i18n';
 import { buildSolanaPayUri, isValidSolanaAddress } from '../lib/solana';
 import { formatTokenAmount, formatUsd } from '../lib/safety';
+
+const DEMO_WALLET = '86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY';
 
 interface SolanaPayCardProps {
   defaultRecipient?: string;
@@ -10,6 +13,9 @@ interface SolanaPayCardProps {
   tokenPriceUsd: number | null;
   splTokenMint?: string;
   title?: string;
+  subtitle?: string;
+  lang: Lang;
+  showDemoFill?: boolean;
 }
 
 export function SolanaPayCard({
@@ -17,11 +23,15 @@ export function SolanaPayCard({
   tokenSymbol,
   tokenPriceUsd,
   splTokenMint,
-  title = 'Request Payment with Solana Pay',
+  title,
+  subtitle,
+  lang,
+  showDemoFill = false,
 }: SolanaPayCardProps) {
+  const t = COPY[lang];
   const [recipient, setRecipient] = useState(defaultRecipient);
   const [usdInput, setUsdInput] = useState('15');
-  const [note, setNote] = useState('Dinner split');
+  const [note, setNote] = useState(lang === 'zh' ? '聚餐 AA' : 'Dinner split');
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -87,24 +97,32 @@ export function SolanaPayCard({
         <div>
           <h3 className="panel-title">
             <QrCode size={17} />
-            {title}
+            {title || t.payStandaloneTitle}
           </h3>
-          <p className="panel-sub">
-            Type an everyday dollar amount — ClearSol converts it at live CoinGecko rates into a scannable Solana Pay QR code.
-          </p>
+          <p className="panel-sub">{subtitle || t.payStandaloneSub}</p>
         </div>
+        {showDemoFill && !recipient && (
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={() => setRecipient(DEMO_WALLET)}
+          >
+            <Sparkles size={14} />
+            {t.payTryDemoWallet}
+          </button>
+        )}
       </div>
 
       <div className="pay-grid">
         <div className="pay-fields">
           {!defaultRecipient && (
-            <label className="field">
-              <span>Receiving Solana wallet</span>
+            <label className="field" style={{ marginBottom: 12 }}>
+              <span>{t.payReceivingWallet}</span>
               <input
                 type="text"
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
-                placeholder="Paste your Solana wallet address…"
+                placeholder={t.payReceivingPlaceholder}
                 className="mono"
               />
             </label>
@@ -112,7 +130,7 @@ export function SolanaPayCard({
 
           <div className="field-row">
             <label className="field">
-              <span>Amount in US Dollars ($)</span>
+              <span>{t.payUsdLabel}</span>
               <input
                 type="number"
                 min="0"
@@ -124,13 +142,13 @@ export function SolanaPayCard({
               />
             </label>
             <label className="field">
-              <span>Note for sender</span>
+              <span>{t.payNoteLabel}</span>
               <input
                 type="text"
                 value={note}
                 maxLength={48}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Dinner split, invoice…"
+                placeholder={t.payNotePlaceholder}
               />
             </label>
           </div>
@@ -142,11 +160,11 @@ export function SolanaPayCard({
                   {formatUsd(parsedUsd)} ≈ {formatTokenAmount(tokenAmount)} {tokenSymbol}
                 </strong>
                 <span className="tabular">
-                  Live rate: {formatUsd(tokenPriceUsd)} / {tokenSymbol} via CoinGecko
+                  {t.payLiveRate} {formatUsd(tokenPriceUsd)} / {tokenSymbol} ({t.payViaCg})
                 </span>
               </>
             ) : (
-              <span>Enter a positive dollar amount to compute the exact {tokenSymbol} request.</span>
+              <span>{t.payEnterPositive(tokenSymbol)}</span>
             )}
           </div>
 
@@ -154,11 +172,11 @@ export function SolanaPayCard({
             <div className="pay-actions">
               <button type="button" className="btn-outline" onClick={handleCopy}>
                 {copied ? <Check size={15} /> : <Copy size={15} />}
-                {copied ? 'Link Copied' : 'Copy Solana Pay URI'}
+                {copied ? t.payCopied : t.payCopyUri}
               </button>
               <a className="btn-ink" href={payUri}>
                 <ExternalLink size={15} />
-                Open in Wallet
+                {t.payOpenWallet}
               </a>
             </div>
           )}
@@ -168,12 +186,12 @@ export function SolanaPayCard({
           {qrDataUrl ? (
             <>
               <img src={qrDataUrl} alt="Solana Pay QR code" width={168} height={168} />
-              <span className="qr-caption">Scan with Phantom or Solflare</span>
+              <span className="qr-caption">{t.payScanCaption}</span>
             </>
           ) : (
             <div className="qr-empty">
               <QrCode size={28} />
-              <span>Enter a Solana wallet to generate QR</span>
+              <span>{t.payQrEmpty}</span>
             </div>
           )}
         </div>

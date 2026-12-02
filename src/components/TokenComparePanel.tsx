@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Loader2, Scale, X } from 'lucide-react';
+import { COPY, type Lang } from '../lib/i18n';
 import { inspectSolanaAddress } from '../lib/inspect';
 import { formatCompactUsd, formatUsd } from '../lib/safety';
 import type { AppSettings, SolMarketData, TokenInspectionResult } from '../lib/types';
@@ -8,6 +9,7 @@ interface TokenComparePanelProps {
   primary: TokenInspectionResult;
   solMarket: SolMarketData | null;
   settings: AppSettings;
+  lang: Lang;
   onInspectOther: (mint: string) => void;
 }
 
@@ -23,8 +25,10 @@ export function TokenComparePanel({
   primary,
   solMarket,
   settings,
+  lang,
   onInspectOther,
 }: TokenComparePanelProps) {
+  const t = COPY[lang];
   const [secondary, setSecondary] = useState<TokenInspectionResult | null>(null);
   const [loadingMint, setLoadingMint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,12 +41,12 @@ export function TokenComparePanel({
     try {
       const res = await inspectSolanaAddress(mint, solMarket, settings);
       if (res.kind !== 'token') {
-        setError('Please pick a Solana token mint to compare.');
+        setError(lang === 'zh' ? '请选择一个代币进行对比。' : 'Please pick a Solana coin to compare.');
         return;
       }
       setSecondary(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load comparison token.');
+      setError(e instanceof Error ? e.message : 'Could not load comparison coin.');
     } finally {
       setLoadingMint(null);
     }
@@ -55,6 +59,22 @@ export function TokenComparePanel({
     const scoreDiff = a.safety.score - b.safety.score;
     const liqA = a.market.liquidityUsd ?? 0;
     const liqB = b.market.liquidityUsd ?? 0;
+
+    if (lang === 'zh') {
+      if (scoreDiff >= 15) {
+        return `${a.market.symbol} 的综合安全分比 ${b.market.symbol} 高出 ${scoreDiff} 分，链上权限或市场深度更稳。`;
+      }
+      if (scoreDiff <= -15) {
+        return `${b.market.symbol} 目前比 ${a.market.symbol} 高出 ${Math.abs(scoreDiff)} 分，整体更稳健。`;
+      }
+      if (liqA > liqB * 1.5 && liqB > 0) {
+        return `两者安全等级相近，但 ${a.market.symbol} 的资金池深度是 ${b.market.symbol} 的 ${(liqA / liqB).toFixed(1)} 倍，大额买卖更丝滑。`;
+      }
+      if (liqB > liqA * 1.5 && liqA > 0) {
+        return `两者安全等级相近，但 ${b.market.symbol} 的资金池深度是 ${a.market.symbol} 的 ${(liqB / liqA).toFixed(1)} 倍，大额买卖更丝滑。`;
+      }
+      return `${a.market.symbol} 与 ${b.market.symbol} 在安全权限与交易深度上表现接近。`;
+    }
 
     if (scoreDiff >= 15) {
       return `${a.market.symbol} scores ${scoreDiff} points safer than ${b.market.symbol} with stronger on-chain or market signals.`;
@@ -71,31 +91,28 @@ export function TokenComparePanel({
     return `${a.market.symbol} and ${b.market.symbol} share a comparable safety profile and market depth on Solana.`;
   })();
 
+  const permLabel = (auth: string | null, stable: boolean) =>
+    auth === null ? t.permNo : stable ? t.permReg : t.permYes;
+
   return (
     <section className="panel">
       <div className="panel-head">
         <div>
           <h3 className="panel-title">
             <Scale size={17} />
-            Compare {primary.market.symbol} Side-by-Side
+            {t.compareTitle(primary.market.symbol)}
           </h3>
-          <p className="panel-sub">
-            Unsure between two Solana tokens? Compare safety permissions, real liquidity, and volume in plain English.
-          </p>
+          <p className="panel-sub">{t.compareSub}</p>
         </div>
         {secondary && (
-          <button
-            type="button"
-            className="btn-outline"
-            onClick={() => setSecondary(null)}
-          >
-            <X size={14} /> Clear
+          <button type="button" className="btn-outline" onClick={() => setSecondary(null)}>
+            <X size={14} /> {t.clear}
           </button>
         )}
       </div>
 
       <div className="preset-pills">
-        <span className="pills-label">Compare with:</span>
+        <span className="pills-label">{t.compareWith}</span>
         {presets.map((p) => (
           <button
             key={p.mint}
@@ -118,8 +135,10 @@ export function TokenComparePanel({
             <table className="compare-table">
               <thead>
                 <tr>
-                  <th>What matters</th>
-                  <th>{primary.market.symbol} (Current)</th>
+                  <th>{t.cmpMetric}</th>
+                  <th>
+                    {primary.market.symbol} ({t.cmpCurrent})
+                  </th>
                   <th>
                     <button
                       type="button"
@@ -133,7 +152,7 @@ export function TokenComparePanel({
               </thead>
               <tbody className="tabular">
                 <tr>
-                  <td>Plain-English Safety Score</td>
+                  <td>{t.cmpScore}</td>
                   <td>
                     <span className={`tone-pill tone-${primary.safety.verdict}`}>
                       {primary.safety.score}/100
@@ -146,7 +165,7 @@ export function TokenComparePanel({
                   </td>
                 </tr>
                 <tr>
-                  <td>Live Price (24h)</td>
+                  <td>{t.cmpPrice}</td>
                   <td>
                     {formatUsd(primary.market.priceUsd)}
                     {primary.market.change24h !== null
@@ -161,29 +180,29 @@ export function TokenComparePanel({
                   </td>
                 </tr>
                 <tr>
-                  <td>Mint Authority</td>
-                  <td>{primary.mint.mintAuthority === null ? 'Revoked' : primary.safety.isRegulatedStablecoin ? 'Regulated' : 'Active'}</td>
-                  <td>{secondary.mint.mintAuthority === null ? 'Revoked' : secondary.safety.isRegulatedStablecoin ? 'Regulated' : 'Active'}</td>
+                  <td>{t.cmpPrint}</td>
+                  <td>{permLabel(primary.mint.mintAuthority, primary.safety.isRegulatedStablecoin)}</td>
+                  <td>{permLabel(secondary.mint.mintAuthority, secondary.safety.isRegulatedStablecoin)}</td>
                 </tr>
                 <tr>
-                  <td>Freeze Authority</td>
-                  <td>{primary.mint.freezeAuthority === null ? 'Revoked' : primary.safety.isRegulatedStablecoin ? 'Regulated' : 'Active'}</td>
-                  <td>{secondary.mint.freezeAuthority === null ? 'Revoked' : secondary.safety.isRegulatedStablecoin ? 'Regulated' : 'Active'}</td>
+                  <td>{t.cmpFreeze}</td>
+                  <td>{permLabel(primary.mint.freezeAuthority, primary.safety.isRegulatedStablecoin)}</td>
+                  <td>{permLabel(secondary.mint.freezeAuthority, secondary.safety.isRegulatedStablecoin)}</td>
                 </tr>
                 <tr>
-                  <td>DEX Pool Liquidity</td>
+                  <td>{t.cmpDepth}</td>
                   <td>{formatCompactUsd(primary.market.liquidityUsd)}</td>
                   <td>{formatCompactUsd(secondary.market.liquidityUsd)}</td>
                 </tr>
                 <tr>
-                  <td>24h Volume</td>
+                  <td>{t.cmpVol}</td>
                   <td>{formatCompactUsd(primary.market.volume24hUsd)}</td>
                   <td>{formatCompactUsd(secondary.market.volume24hUsd)}</td>
                 </tr>
                 <tr>
-                  <td>Holders</td>
-                  <td>{primary.market.holdersCount?.toLocaleString() ?? '—'}</td>
-                  <td>{secondary.market.holdersCount?.toLocaleString() ?? '—'}</td>
+                  <td>{t.cmpHolders}</td>
+                  <td>{primary.market.holdersCount?.toLocaleString() ?? t.notIndexed}</td>
+                  <td>{secondary.market.holdersCount?.toLocaleString() ?? t.notIndexed}</td>
                 </tr>
               </tbody>
             </table>

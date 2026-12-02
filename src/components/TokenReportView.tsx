@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bookmark,
@@ -12,9 +12,11 @@ import {
   ShieldCheck,
   ShieldQuestion,
 } from 'lucide-react';
+import { COPY, type Lang } from '../lib/i18n';
 import type { AppSettings, SolMarketData, TokenInspectionResult } from '../lib/types';
 import {
   buildPlainEnglishReceipt,
+  evaluateTokenSafety,
   formatCompactUsd,
   formatUsd,
   shortenAddress,
@@ -29,6 +31,7 @@ interface TokenReportViewProps {
   solMarket: SolMarketData | null;
   connectedWallet: string | null;
   settings: AppSettings;
+  lang: Lang;
   isSaved: boolean;
   onToggleSave: () => void;
   onInspectAddress: (address: string) => void;
@@ -39,11 +42,16 @@ export function TokenReportView({
   solMarket,
   connectedWallet,
   settings,
+  lang,
   isSaved,
   onToggleSave,
   onInspectAddress,
 }: TokenReportViewProps) {
-  const { mint, market, safety } = report;
+  const t = COPY[lang];
+  const { mint, market } = report;
+  const safety = useMemo(() => evaluateTokenSafety(mint, market, lang), [mint, market, lang]);
+  const localizedReport = useMemo(() => ({ ...report, safety }), [report, safety]);
+
   const [copiedMint, setCopiedMint] = useState(false);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
 
@@ -61,14 +69,13 @@ export function TokenReportView({
   };
 
   const copyReceipt = async () => {
-    await navigator.clipboard.writeText(buildPlainEnglishReceipt(report));
+    await navigator.clipboard.writeText(buildPlainEnglishReceipt(localizedReport, lang));
     setCopiedReceipt(true);
     setTimeout(() => setCopiedReceipt(false), 2000);
   };
 
   return (
     <div className="report-stack">
-      {/* Editorial Verdict Panel */}
       <section className="panel verdict-panel">
         <div className="verdict-top">
           <div className="token-identity">
@@ -94,8 +101,8 @@ export function TokenReportView({
                   type="button"
                   className="icon-btn"
                   onClick={copyAddress}
-                  title="Copy mint address"
-                  aria-label="Copy mint address"
+                  title="Copy address"
+                  aria-label="Copy address"
                 >
                   {copiedMint ? <Check size={14} /> : <Copy size={14} />}
                 </button>
@@ -134,11 +141,11 @@ export function TokenReportView({
             <div className="action-row">
               <button type="button" className="btn-outline" onClick={onToggleSave}>
                 {isSaved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-                <span>{isSaved ? 'Watchlisted' : 'Watchlist'}</span>
+                <span>{isSaved ? t.watchlisted : t.watchlist}</span>
               </button>
               <button type="button" className="btn-outline" onClick={copyReceipt}>
                 {copiedReceipt ? <Check size={15} /> : <Share2 size={15} />}
-                <span>{copiedReceipt ? 'Summary Copied' : 'Copy Summary'}</span>
+                <span>{copiedReceipt ? t.summaryCopied : t.copySummary}</span>
               </button>
             </div>
           </div>
@@ -160,25 +167,24 @@ export function TokenReportView({
 
         <dl className="stats-bar tabular">
           <div className="stat-item">
-            <dt>DEX Liquidity</dt>
+            <dt>{t.statDepth}</dt>
             <dd>{formatCompactUsd(market.liquidityUsd)}</dd>
           </div>
           <div className="stat-item">
-            <dt>24h Volume</dt>
+            <dt>{t.statVol}</dt>
             <dd>{formatCompactUsd(market.volume24hUsd)}</dd>
           </div>
           <div className="stat-item">
-            <dt>Market Cap / FDV</dt>
+            <dt>{t.statMcap}</dt>
             <dd>{formatCompactUsd(market.marketCapUsd ?? market.fdvUsd)}</dd>
           </div>
           <div className="stat-item">
-            <dt>Holders</dt>
-            <dd>{market.holdersCount ? market.holdersCount.toLocaleString() : '—'}</dd>
+            <dt>{t.statHolders}</dt>
+            <dd>{market.holdersCount ? market.holdersCount.toLocaleString() : t.notIndexed}</dd>
           </div>
         </dl>
       </section>
 
-      {/* Live Interactive Price Chart + $100 Reality Check */}
       <PriceHistoryChart
         poolAddress={market.topPoolAddress}
         coingeckoCoinId={market.coingeckoCoinId}
@@ -186,16 +192,14 @@ export function TokenReportView({
         poolDex={market.topPoolDex}
         symbol={market.symbol}
         settings={settings}
+        lang={lang}
       />
 
-      {/* Plain-English 5-Point Safety Checklist */}
       <section className="panel">
         <div className="panel-head">
           <div>
-            <h3 className="panel-title">Plain-English Safety Checklist</h3>
-            <p className="panel-sub">
-              Every answer verifies Solana Mainnet contract permissions alongside CoinGecko Onchain pool depth.
-            </p>
+            <h3 className="panel-title">{t.checklistTitle}</h3>
+            <p className="panel-sub">{t.checklistSub}</p>
           </div>
         </div>
 
@@ -214,7 +218,9 @@ export function TokenReportView({
               <div className="check-content">
                 <div className="check-top">
                   <span className="check-q">{check.question}</span>
-                  <span className={`tone-pill tone-${check.status === 'pass' ? 'safe' : check.status === 'warn' ? 'caution' : 'danger'}`}>
+                  <span
+                    className={`tone-pill tone-${check.status === 'pass' ? 'safe' : check.status === 'warn' ? 'caution' : 'danger'}`}
+                  >
                     {check.badge}
                   </span>
                 </div>
@@ -225,29 +231,30 @@ export function TokenReportView({
         </div>
       </section>
 
-      {/* Before You Swap Reality Check */}
       <SwapRealityCheck
         symbol={market.symbol}
         priceUsd={market.priceUsd}
         poolLiquidityUsd={market.topPoolLiquidityUsd ?? market.liquidityUsd}
         solPriceUsd={solMarket?.priceUsd ?? null}
+        lang={lang}
       />
 
-      {/* Side-by-Side Token Comparison */}
       <TokenComparePanel
-        primary={report}
+        primary={localizedReport}
         solMarket={solMarket}
         settings={settings}
+        lang={lang}
         onInspectOther={onInspectAddress}
       />
 
-      {/* Solana Pay Request Card for this Token */}
       <SolanaPayCard
         defaultRecipient={connectedWallet ?? ''}
         tokenSymbol={market.symbol}
         tokenPriceUsd={market.priceUsd}
         splTokenMint={mint.address}
-        title={`Request ${market.symbol} via Solana Pay`}
+        title={t.payRequestToken(market.symbol)}
+        lang={lang}
+        showDemoFill
       />
     </div>
   );

@@ -1,3 +1,4 @@
+import type { Lang } from './i18n';
 import type {
   ChartTimeframe,
   CoinGeckoTokenData,
@@ -20,7 +21,9 @@ export const REGULATED_STABLECOINS: Record<string, string> = {
 export function evaluateTokenSafety(
   mint: OnchainMintInfo,
   market: CoinGeckoTokenData,
+  lang: Lang = 'en',
 ): TokenSafetyReport {
+  const zh = lang === 'zh';
   const isRegulatedStablecoin = mint.address in REGULATED_STABLECOINS;
   const checks: SafetyCheck[] = [];
   let score = 100;
@@ -28,59 +31,67 @@ export function evaluateTokenSafety(
   if (mint.mintAuthority === null) {
     checks.push({
       id: 'mint-authority',
-      question: 'Can anyone print unlimited tokens?',
+      question: zh ? '有人能偷偷无限增发砸盘吗？' : 'Can anyone print unlimited coins?',
       status: 'pass',
-      badge: 'Supply Locked',
-      explanation:
-        'Verified directly on Solana Mainnet: the mint authority is permanently revoked, so nobody can inflate the token supply.',
+      badge: zh ? '不能 — 总量锁死' : 'No — Supply Locked',
+      explanation: zh
+        ? '已在 Solana 主网核验：增发权限已永久销毁，项目方无法凭空多印新币稀释你的资产。'
+        : 'Verified on Solana Mainnet: mint permission is permanently revoked, so nobody can print extra coins out of thin air.',
     });
   } else if (isRegulatedStablecoin) {
     checks.push({
       id: 'mint-authority',
-      question: 'Can anyone print unlimited tokens?',
+      question: zh ? '有人能偷偷无限增发砸盘吗？' : 'Can anyone print unlimited coins?',
       status: 'pass',
-      badge: 'Regulated Issuer',
-      explanation: `${REGULATED_STABLECOINS[mint.address]} retains mint control to issue and redeem 1:1 USD-backed reserves — standard for regulated stablecoins.`,
+      badge: zh ? '合规美元发行方' : 'Regulated Issuer',
+      explanation: zh
+        ? `${REGULATED_STABLECOINS[mint.address]} 保留铸币权限用于 1:1 美元充提兑付，正规稳定币皆如此。`
+        : `${REGULATED_STABLECOINS[mint.address]} keeps mint control to issue and redeem 1:1 USD-backed reserves — normal for regulated stablecoins.`,
     });
   } else {
     score -= 30;
     checks.push({
       id: 'mint-authority',
-      question: 'Can anyone print unlimited tokens?',
+      question: zh ? '有人能偷偷无限增发砸盘吗？' : 'Can anyone print unlimited coins?',
       status: 'fail',
-      badge: 'Mint Active',
-      explanation:
-        'The creator still holds the Solana mint key and can create unlimited new tokens at any moment, diluting existing holders.',
+      badge: zh ? '能 — 增发未关' : 'Yes — Mint Active',
+      explanation: zh
+        ? '创建者手里仍握着增发私钥，随时可以无限印新币砸盘，极高风险。'
+        : 'The creator still controls the mint key on Solana Mainnet and can print unlimited new supply at any time.',
     });
   }
 
   if (mint.freezeAuthority === null) {
     checks.push({
       id: 'freeze-authority',
-      question: 'Can anyone freeze your wallet?',
+      question: zh ? '有人能冻结你的钱包让你卖不掉吗？' : 'Can anyone freeze your wallet?',
       status: 'pass',
-      badge: 'Unfreezable',
-      explanation:
-        'Verified on Solana Mainnet: freeze authority is disabled, so no third party can lock this token inside your wallet.',
+      badge: zh ? '不能 — 无法冻结' : 'No — Unfreezable',
+      explanation: zh
+        ? '已在 Solana 主网核验：冻结权限已关闭，没有任何人可以把这个币锁死在你的钱包里。'
+        : 'Verified on Solana Mainnet: freeze permission is disabled, so nobody can lock this coin inside your wallet.',
     });
   } else if (isRegulatedStablecoin) {
     checks.push({
       id: 'freeze-authority',
-      question: 'Can anyone freeze your wallet?',
+      question: zh ? '有人能冻结你的钱包让你卖不掉吗？' : 'Can anyone freeze your wallet?',
       status: 'warn',
-      badge: 'Compliance Control',
-      explanation: `${REGULATED_STABLECOINS[mint.address]} keeps freeze authority to comply with legal/sanctions orders — normal for major USD stablecoins.`,
+      badge: zh ? '合规监管权限' : 'Compliance Control',
+      explanation: zh
+        ? `${REGULATED_STABLECOINS[mint.address]} 按金融法规保留冻结权限，属于主流美元稳定币的正常机制。`
+        : `${REGULATED_STABLECOINS[mint.address]} keeps freeze control to follow financial laws — standard for major USD stablecoins.`,
     });
     score -= 5;
   } else {
     score -= 25;
     checks.push({
       id: 'freeze-authority',
-      question: 'Can anyone freeze your wallet?',
+      question: zh ? '有人能冻结你的钱包让你卖不掉吗？' : 'Can anyone freeze your wallet?',
       status: 'fail',
-      badge: 'Freeze Active',
-      explanation:
-        'The token creator can freeze individual wallets on Solana Mainnet, which could stop you from transferring or selling.',
+      badge: zh ? '能 — 冻结未关' : 'Yes — Freeze Active',
+      explanation: zh
+        ? '项目方可以单方面冻结持币人的钱包，导致你买进去之后根本转不出、卖不掉。'
+        : 'The creator can freeze individual holder wallets on Solana Mainnet, which can block you from selling or transferring.',
     });
   }
 
@@ -88,30 +99,41 @@ export function evaluateTokenSafety(
   if (liq >= 250_000) {
     checks.push({
       id: 'liquidity',
-      question: 'Can you easily sell back into SOL or USD?',
+      question: zh ? '买进去之后容易卖回美元吗？' : 'Can you easily sell back into dollars?',
       status: 'pass',
-      badge: `${formatCompactUsd(liq)} Depth`,
-      explanation: `Deep trading liquidity across Solana DEX pools${market.topPoolDex ? ` (led by ${market.topPoolDex})` : ''}, so everyday trades execute with minimal slippage.`,
+      badge: zh ? `${formatCompactUsd(liq)} 资金池深` : `${formatCompactUsd(liq)} Deep Pool`,
+      explanation: zh
+        ? `资金池很深${market.topPoolDex ? `（主力市场 ${market.topPoolDex}）` : ''}，普通金额买卖顺畅，不容易因为滑点亏钱。`
+        : `Deep trading liquidity across Solana markets${market.topPoolDex ? ` (led by ${market.topPoolDex})` : ''}, so everyday trades sell smoothly with tiny slippage.`,
     });
   } else if (liq >= 25_000) {
     score -= 15;
     checks.push({
       id: 'liquidity',
-      question: 'Can you easily sell back into SOL or USD?',
+      question: zh ? '买进去之后容易卖回美元吗？' : 'Can you easily sell back into dollars?',
       status: 'warn',
-      badge: `${formatCompactUsd(liq)} Modest`,
-      explanation:
-        'Moderate pool depth. Small trades work smoothly, but larger swaps can noticeably move the price.',
+      badge: zh ? `${formatCompactUsd(liq)} 池子中等` : `${formatCompactUsd(liq)} Modest Pool`,
+      explanation: zh
+        ? '资金池不算大，小额买卖没问题，但金额一大就容易产生明显滑点损耗。'
+        : 'Moderate pool depth. Small trades work fine, but larger buys or sells can noticeably move the price.',
     });
   } else {
     score -= 35;
     checks.push({
       id: 'liquidity',
-      question: 'Can you easily sell back into SOL or USD?',
+      question: zh ? '买进去之后容易卖回美元吗？' : 'Can you easily sell back into dollars?',
       status: 'fail',
-      badge: liq > 0 ? `${formatCompactUsd(liq)} Thin` : 'No Active Pool',
-      explanation:
-        'Very thin or missing DEX liquidity on CoinGecko Onchain. Selling back into SOL or USDC may fail or suffer heavy price loss.',
+      badge:
+        liq > 0
+          ? zh
+            ? `${formatCompactUsd(liq)} 池子极浅`
+            : `${formatCompactUsd(liq)} Very Thin`
+          : zh
+            ? '无活跃交易池'
+            : 'No Active Pool',
+      explanation: zh
+        ? '资金池极浅或根本没有交易深度，买进去后大概率卖不出去或直接腰斩。'
+        : 'Very little or no trading depth found. Selling back into SOL or USD may fail or cause heavy price loss.',
     });
   }
 
@@ -122,66 +144,91 @@ export function evaluateTokenSafety(
     score = Math.min(score, 15);
     checks.push({
       id: 'activity',
-      question: 'Are real people buying and selling?',
+      question: zh ? '真的有正常人在买卖吗？' : 'Are real people buying and selling?',
       status: 'fail',
-      badge: 'Honeypot Flagged',
-      explanation:
-        'CoinGecko Onchain flags honeypot behavior — buyers may be blocked from selling. Avoid interacting with this contract.',
+      badge: zh ? '疑似貔貅盘' : 'Honeypot Flagged',
+      explanation: zh
+        ? 'CoinGecko 链上风控已标记疑似貔貅盘（只能买不能卖），请立刻远离！'
+        : 'CoinGecko Onchain flags honeypot behavior — buyers may be blocked from selling. Stay away.',
     });
   } else if (vol >= 50_000) {
     const txnNote =
       buys + sells > 0
-        ? ` (${buys.toLocaleString()} buys, ${sells.toLocaleString()} sells on top pool)`
+        ? zh
+          ? `（主池 ${buys.toLocaleString()} 笔买入 / ${sells.toLocaleString()} 笔卖出）`
+          : ` (${buys.toLocaleString()} buys, ${sells.toLocaleString()} sells on top pool)`
         : '';
     checks.push({
       id: 'activity',
-      question: 'Are real people buying and selling?',
+      question: zh ? '真的有正常人在买卖吗？' : 'Are real people buying and selling?',
       status: 'pass',
       badge: `${formatCompactUsd(vol)} / 24h`,
-      explanation: `Healthy two-way trading over the past 24 hours${txnNote}, indicating real market demand.`,
+      explanation: zh
+        ? `过去 24 小时有真实双向换手${txnNote}，市场活跃。`
+        : `Healthy two-way trading over the last 24 hours${txnNote}, showing real market demand.`,
     });
   } else if (vol >= 5_000) {
     score -= 10;
     checks.push({
       id: 'activity',
-      question: 'Are real people buying and selling?',
+      question: zh ? '真的有正常人在买卖吗？' : 'Are real people buying and selling?',
       status: 'warn',
       badge: `${formatCompactUsd(vol)} / 24h`,
-      explanation:
-        'Light trading activity over the last day. Double-check the mint address from an official source before committing meaningful money.',
+      explanation: zh
+        ? '过去 24 小时成交偏清淡，投入大钱前务必通过官网核对合约地址。'
+        : 'Light trading activity over the last day. Double-check the address from an official source first.',
     });
   } else {
     score -= 20;
     checks.push({
       id: 'activity',
-      question: 'Are real people buying and selling?',
+      question: zh ? '真的有正常人在买卖吗？' : 'Are real people buying and selling?',
       status: 'fail',
-      badge: vol > 0 ? `${formatCompactUsd(vol)} Quiet` : 'Dormant',
-      explanation:
-        'Almost no trading volume recorded over the past 24 hours — this token may be inactive, newly launched, or abandoned.',
+      badge:
+        vol > 0
+          ? zh
+            ? `${formatCompactUsd(vol)} 极清淡`
+            : `${formatCompactUsd(vol)} Quiet`
+          : zh
+            ? '几乎无交易'
+            : 'Dormant',
+      explanation: zh
+        ? '过去 24 小时几乎没人交易，可能是僵尸币、刚发几分钟的新盘或已被放弃。'
+        : 'Almost no trading volume in the past 24 hours — this coin may be inactive, brand-new, or abandoned.',
     });
   }
 
   if (market.coingeckoCoinId || market.gtVerified) {
     checks.push({
       id: 'coingecko-verified',
-      question: 'Is it recognized by CoinGecko?',
+      question: zh ? '已被 CoinGecko 正规收录吗？' : 'Is it recognized by CoinGecko?',
       status: 'pass',
-      badge: market.coingeckoCoinId ? 'CoinGecko Listed' : 'Verified Info',
+      badge: market.coingeckoCoinId
+        ? zh
+          ? 'CoinGecko 已收录'
+          : 'CoinGecko Listed'
+        : zh
+          ? '信息已核验'
+          : 'Verified Info',
       explanation:
         market.gtScore !== null
-          ? `Tracked in CoinGecko's catalog with an on-chain trust score of ${Math.round(market.gtScore)}/100.`
-          : "Recognized in CoinGecko's verified Solana token catalog.",
+          ? zh
+            ? `已被 CoinGecko 官方目录收录，链上信誉综合评分 ${Math.round(market.gtScore)}/100。`
+            : `Tracked in CoinGecko's catalog with an on-chain trust score of ${Math.round(market.gtScore)}/100.`
+          : zh
+            ? '已被 CoinGecko 官方代币目录识别与追踪。'
+            : "Recognized in CoinGecko's verified Solana catalog.",
     });
   } else {
     score -= 12;
     checks.push({
       id: 'coingecko-verified',
-      question: 'Is it recognized by CoinGecko?',
+      question: zh ? '已被 CoinGecko 正规收录吗？' : 'Is it recognized by CoinGecko?',
       status: 'warn',
-      badge: 'Unlisted Long-Tail',
-      explanation:
-        'Not yet listed in CoinGecko’s main catalog. New long-tail Solana tokens often start unlisted, so verify the mint address independently.',
+      badge: zh ? '未收录长尾新币' : 'Unlisted New Coin',
+      explanation: zh
+        ? '尚未进入 CoinGecko 主目录。很多新发 Solana 小币早期未收录，务必自己核对来源。'
+        : 'Not yet listed in CoinGecko’s main catalog. New Solana coins often start unlisted — double-check the source.',
     });
   }
 
@@ -193,22 +240,32 @@ export function evaluateTokenSafety(
 
   if (market.isHoneypot || score < 45) {
     verdict = 'danger';
-    headline = 'High Risk — Pause Before Touching';
-    summary =
-      'Multiple safety red flags detected across Solana Mainnet permissions and CoinGecko DEX data. Do not send funds unless you independently verified this contract.';
+    headline = zh ? '高风险红灯 — 先别急着买' : 'High Risk — Pause Before Buying';
+    summary = zh
+      ? '在 Solana 合约权限或交易深度上发现多项明显红旗，除非你完全核实过来源，否则不要转钱。'
+      : 'Multiple safety red flags detected across Solana permissions and trading depth. Do not send money unless independently verified.';
   } else if (score < 75) {
     verdict = 'caution';
-    headline = 'Proceed with Caution';
-    summary =
-      'Some checks pass, but gaps remain in pool liquidity, volume, or contract permissions. Only risk money you can comfortably afford to lose.';
+    headline = zh ? '黄灯提醒 — 谨慎小额参与' : 'Proceed with Caution';
+    summary = zh
+      ? '部分指标正常，但在资金池深度、活跃度或权限方面仍有隐患，只用能承受亏损的闲钱。'
+      : 'Some checks pass, but gaps remain in pool depth, volume, or permissions. Only risk money you can comfortably lose.';
   } else {
     verdict = 'safe';
     headline = isRegulatedStablecoin
-      ? 'Established Regulated Stablecoin'
-      : 'Well-Established Solana Token';
+      ? zh
+        ? '绿灯 — 主流合规美元稳定币'
+        : 'Established Regulated Stablecoin'
+      : zh
+        ? '绿灯 — 较成熟的 Solana 主流币'
+        : 'Well-Established Solana Coin';
     summary = isRegulatedStablecoin
-      ? 'Widely traded USD stablecoin with deep Solana liquidity and verified CoinGecko market data.'
-      : 'Deep market liquidity, healthy two-way volume, and locked on-chain permissions verified directly on Solana Mainnet.';
+      ? zh
+        ? '交易深度极高、CoinGecko 认证的主流美元稳定币，适合日常收付款与避险。'
+        : 'Widely traded USD stablecoin with deep Solana liquidity and verified CoinGecko market data.'
+      : zh
+        ? '资金池深、买卖活跃，且已在 Solana 主网核实增发与冻结权限均已关闭。'
+        : 'Deep market liquidity, healthy two-way trading, and locked on-chain permissions verified directly on Solana Mainnet.';
   }
 
   return { score, verdict, headline, summary, checks, isRegulatedStablecoin };
@@ -218,6 +275,7 @@ export function computePriceReality(
   points: OhlcvPoint[],
   timeframe: ChartTimeframe,
   symbol: string,
+  lang: Lang = 'en',
 ): PriceRealityStats | null {
   if (points.length < 2) return null;
   const startPrice = points[0].open > 0 ? points[0].open : points[0].close;
@@ -244,10 +302,18 @@ export function computePriceReality(
     volatilityLabel = 'High Volatility';
   }
 
-  const periodWord =
-    timeframe === '24h' ? '24 hours ago' : timeframe === '7d' ? '7 days ago' : '30 days ago';
-  const directionWord = returnPct >= 0 ? 'up' : 'down';
-  const plainSummary = `If you put $100 into ${symbol} ${periodWord}, it would be worth ${formatUsd(valueOf100Usd)} today (${directionWord} ${Math.abs(returnPct).toFixed(1)}%). Price swung ${swingPct.toFixed(1)}% between its low and high.`;
+  let plainSummary: string;
+  if (lang === 'zh') {
+    const periodZh =
+      timeframe === '24h' ? '24 小时前' : timeframe === '7d' ? '7 天前' : '30 天前';
+    const dirZh = returnPct >= 0 ? '涨了' : '跌了';
+    plainSummary = `如果你 ${periodZh}买了 $100 的 ${symbol}，现在值 ${formatUsd(valueOf100Usd)}（${dirZh} ${Math.abs(returnPct).toFixed(1)}%）。期间最高与最低振幅 ${swingPct.toFixed(1)}%。`;
+  } else {
+    const periodWord =
+      timeframe === '24h' ? '24 hours ago' : timeframe === '7d' ? '7 days ago' : '30 days ago';
+    const directionWord = returnPct >= 0 ? 'up' : 'down';
+    plainSummary = `If you put $100 into ${symbol} ${periodWord}, it would be worth ${formatUsd(valueOf100Usd)} today (${directionWord} ${Math.abs(returnPct).toFixed(1)}%). Price swung ${swingPct.toFixed(1)}% from low to high.`;
+  }
 
   return {
     startPrice,
@@ -268,10 +334,12 @@ export function estimateSwapImpact(
   poolLiquidityUsd: number | null,
   solPriceUsd: number | null,
   symbol: string,
+  lang: Lang = 'en',
 ): SwapImpactEstimate | null {
   if (!Number.isFinite(usdAmount) || usdAmount <= 0 || !tokenPriceUsd || tokenPriceUsd <= 0) {
     return null;
   }
+  const zh = lang === 'zh';
   const tokensReceived = usdAmount / tokenPriceUsd;
   const solEquivalent = solPriceUsd && solPriceUsd > 0 ? usdAmount / solPriceUsd : null;
 
@@ -282,11 +350,12 @@ export function estimateSwapImpact(
       solEquivalent,
       estimatedImpactPct: null,
       severity: 'unknown',
-      guidance: `No active pool depth found to estimate slippage for ${symbol}. Check liquidity carefully before swapping.`,
+      guidance: zh
+        ? `暂未查到 ${symbol} 的活跃资金池深度，无法估算滑点，买之前务必小心。`
+        : `No active pool depth found to estimate slippage for ${symbol}. Check liquidity carefully before buying.`,
     };
   }
 
-  // Constant-product AMM single-sided reserve approximation: half the pool is quote side
   const quoteReserve = poolLiquidityUsd / 2;
   const estimatedImpactPct = (usdAmount / (quoteReserve + usdAmount)) * 100;
 
@@ -297,7 +366,9 @@ export function estimateSwapImpact(
       solEquivalent,
       estimatedImpactPct,
       severity: 'low',
-      guidance: `Smooth trade size. A ${formatUsd(usdAmount)} swap is tiny relative to the ${formatCompactUsd(poolLiquidityUsd)} top pool.`,
+      guidance: zh
+        ? `下单很丝滑：${formatUsd(usdAmount)} 相对 ${formatCompactUsd(poolLiquidityUsd)} 的主池来说非常小，几乎不亏滑点。`
+        : `Smooth trade size. A ${formatUsd(usdAmount)} order is tiny compared to the ${formatCompactUsd(poolLiquidityUsd)} pool.`,
     };
   }
   if (estimatedImpactPct < 2.5) {
@@ -307,7 +378,9 @@ export function estimateSwapImpact(
       solEquivalent,
       estimatedImpactPct,
       severity: 'medium',
-      guidance: `Noticeable price impact (~${estimatedImpactPct.toFixed(2)}%). Consider splitting into smaller swaps or setting a tight slippage cap.`,
+      guidance: zh
+        ? `会有一定滑点（约 ${estimatedImpactPct.toFixed(2)}%），建议拆成小笔分批买，并设好滑点上限。`
+        : `Noticeable price impact (~${estimatedImpactPct.toFixed(2)}%). Consider splitting into smaller orders with a tight slippage limit.`,
     };
   }
   return {
@@ -316,23 +389,36 @@ export function estimateSwapImpact(
     solEquivalent,
     estimatedImpactPct,
     severity: 'high',
-    guidance: `High price impact (~${estimatedImpactPct.toFixed(1)}%). A ${formatUsd(usdAmount)} order is large for a ${formatCompactUsd(poolLiquidityUsd)} pool — you could lose significant value on entry and exit.`,
+    guidance: zh
+      ? `滑点冲击很大（约 ${estimatedImpactPct.toFixed(1)}%）：${formatUsd(usdAmount)} 对 ${formatCompactUsd(poolLiquidityUsd)} 的小池子来说太大，一买一卖损耗会很重。`
+      : `High price impact (~${estimatedImpactPct.toFixed(1)}%). A ${formatUsd(usdAmount)} order is large for a ${formatCompactUsd(poolLiquidityUsd)} pool — you could lose significant value entering and exiting.`,
   };
 }
 
-export function buildPlainEnglishReceipt(report: TokenInspectionResult): string {
+export function buildPlainEnglishReceipt(report: TokenInspectionResult, lang: Lang = 'en'): string {
   const { market, safety, mint } = report;
-  const lines = [
+  if (lang === 'zh') {
+    return [
+      `ClearSol 防骗体检 — ${market.name} (${market.symbol})`,
+      `结论：${safety.headline}（${safety.score}/100）`,
+      `实时价格：${formatUsd(market.priceUsd)}${market.change24h !== null ? `（24h ${market.change24h >= 0 ? '+' : ''}${market.change24h.toFixed(2)}%）` : ''}`,
+      `资金池深度：${formatCompactUsd(market.liquidityUsd)} | 24h 成交额：${formatCompactUsd(market.volume24hUsd)}`,
+      `能否乱增发：${mint.mintAuthority === null ? '不能（已销毁）' : safety.isRegulatedStablecoin ? '合规发行方' : '可以（高风险）'}`,
+      `能否冻钱包：${mint.freezeAuthority === null ? '不能（已销毁）' : safety.isRegulatedStablecoin ? '合规权限' : '可以（高风险）'}`,
+      `合约地址：${mint.address}`,
+      `数据来源：Solana 主网实时核验 + CoinGecko API`,
+    ].join('\n');
+  }
+  return [
     `ClearSol Safety Check — ${market.name} (${market.symbol})`,
     `Verdict: ${safety.headline} (${safety.score}/100)`,
     `Live Price: ${formatUsd(market.priceUsd)}${market.change24h !== null ? ` (${market.change24h >= 0 ? '+' : ''}${market.change24h.toFixed(2)}% 24h)` : ''}`,
-    `Liquidity: ${formatCompactUsd(market.liquidityUsd)} | 24h Volume: ${formatCompactUsd(market.volume24hUsd)}`,
-    `Mint Control: ${mint.mintAuthority === null ? 'Revoked (Safe)' : safety.isRegulatedStablecoin ? 'Regulated Issuer' : 'ACTIVE (Risk)'}`,
-    `Freeze Control: ${mint.freezeAuthority === null ? 'Revoked (Safe)' : safety.isRegulatedStablecoin ? 'Regulated Compliance' : 'ACTIVE (Risk)'}`,
+    `Pool Depth: ${formatCompactUsd(market.liquidityUsd)} | 24h Volume: ${formatCompactUsd(market.volume24hUsd)}`,
+    `Can print more?: ${mint.mintAuthority === null ? 'No (Locked)' : safety.isRegulatedStablecoin ? 'Regulated Issuer' : 'YES (Risk)'}`,
+    `Can freeze wallet?: ${mint.freezeAuthority === null ? 'No (Unfreezable)' : safety.isRegulatedStablecoin ? 'Regulated Compliance' : 'YES (Risk)'}`,
     `Address: ${mint.address}`,
-    `Verified live via Solana Mainnet RPC + CoinGecko API`,
-  ];
-  return lines.join('\n');
+    `Verified live via Solana Mainnet + CoinGecko API`,
+  ].join('\n');
 }
 
 export function formatUsd(value: number | null | undefined): string {
@@ -392,18 +478,24 @@ export function shortenAddress(addr: string, chars = 4): string {
   return `${addr.slice(0, chars)}…${addr.slice(-chars)}`;
 }
 
-export function formatRelativeTime(unixSeconds: number | null): string {
-  if (!unixSeconds) return 'Recently';
+export function formatRelativeTime(unixSeconds: number | null, lang: Lang = 'en'): string {
+  if (!unixSeconds) return lang === 'zh' ? '刚刚' : 'Recently';
   const diff = Math.max(0, Math.floor(Date.now() / 1000) - unixSeconds);
+  if (lang === 'zh') {
+    if (diff < 60) return `${diff}秒前`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`;
+    return `${Math.floor(diff / 86400)}天前`;
+  }
   if (diff < 60) return `${diff}s ago`;
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
-export function formatIsoAge(iso: string | null): string {
-  if (!iso) return 'New';
+export function formatIsoAge(iso: string | null, lang: Lang = 'en'): string {
+  if (!iso) return lang === 'zh' ? '刚上线' : 'New';
   const ts = Date.parse(iso);
-  if (!Number.isFinite(ts)) return 'New';
-  return formatRelativeTime(Math.floor(ts / 1000));
+  if (!Number.isFinite(ts)) return lang === 'zh' ? '刚上线' : 'New';
+  return formatRelativeTime(Math.floor(ts / 1000), lang);
 }

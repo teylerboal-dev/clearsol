@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { fetchPoolOhlcv } from '../lib/coingecko';
+import { COPY, type Lang } from '../lib/i18n';
 import { computePriceReality, formatUsd } from '../lib/safety';
 import type { AppSettings, ChartTimeframe, OhlcvPoint } from '../lib/types';
 
@@ -11,6 +12,7 @@ interface PriceHistoryChartProps {
   poolDex: string | null;
   symbol: string;
   settings: AppSettings;
+  lang: Lang;
 }
 
 const TIMEFRAMES: Array<{ id: ChartTimeframe; label: string }> = [
@@ -19,12 +21,13 @@ const TIMEFRAMES: Array<{ id: ChartTimeframe; label: string }> = [
   { id: '30d', label: '30D' },
 ];
 
-function formatAxisDate(unixSeconds: number, tf: ChartTimeframe): string {
+function formatAxisDate(unixSeconds: number, tf: ChartTimeframe, lang: Lang): string {
   const d = new Date(unixSeconds * 1000);
+  const locale = lang === 'zh' ? 'zh-CN' : 'en-US';
   if (tf === '24h') {
-    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
   }
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 export function PriceHistoryChart({
@@ -34,7 +37,9 @@ export function PriceHistoryChart({
   poolDex,
   symbol,
   settings,
+  lang,
 }: PriceHistoryChartProps) {
+  const t = COPY[lang];
   const [timeframe, setTimeframe] = useState<ChartTimeframe>('7d');
   const [points, setPoints] = useState<OhlcvPoint[]>([]);
   const [loading, setLoading] = useState(false);
@@ -64,8 +69,8 @@ export function PriceHistoryChart({
   }, [poolAddress, coingeckoCoinId, timeframe, settings]);
 
   const reality = useMemo(
-    () => computePriceReality(points, timeframe, symbol),
-    [points, timeframe, symbol],
+    () => computePriceReality(points, timeframe, symbol, lang),
+    [points, timeframe, symbol, lang],
   );
 
   const chartGeom = useMemo(() => {
@@ -98,13 +103,21 @@ export function PriceHistoryChart({
 
   const activePoint = hoverIdx !== null ? points[hoverIdx] : points[points.length - 1] ?? null;
 
+  const volText =
+    reality?.volatilityLabel === 'Calm'
+      ? t.volCalm
+      : reality?.volatilityLabel === 'Moderate Swings'
+        ? t.volModerate
+        : t.volHigh;
+
   return (
     <section className="panel chart-panel">
       <div className="panel-head">
         <div>
-          <h3 className="panel-title">Price History &amp; $100 Reality Check</h3>
+          <h3 className="panel-title">{t.chartTitle}</h3>
           <p className="panel-sub">
-            Live {poolName || symbol} candles{poolDex ? ` on ${poolDex}` : ''} via CoinGecko Onchain API
+            {poolName ? `${poolName}${poolDex ? ` · ${poolDex}` : ''} · ` : ''}
+            {t.chartSub}
           </p>
         </div>
         <div className="segmented" role="tablist" aria-label="Chart timeframe">
@@ -126,7 +139,7 @@ export function PriceHistoryChart({
       {loading ? (
         <div className="chart-skeleton">
           <Loader2 size={20} className="spin" />
-          <span>Loading {timeframe.toUpperCase()} price history…</span>
+          <span>{t.chartLoading}</span>
         </div>
       ) : chartGeom ? (
         <>
@@ -135,8 +148,8 @@ export function PriceHistoryChart({
               {activePoint ? formatUsd(activePoint.close) : '—'}
             </span>
             <span className="chart-readout-time">
-              {activePoint ? formatAxisDate(activePoint.timestamp, timeframe) : ''}
-              {hoverIdx === null ? ' (Latest)' : ''}
+              {activePoint ? formatAxisDate(activePoint.timestamp, timeframe, lang) : ''}
+              {hoverIdx === null ? ` (${t.chartLatest})` : ''}
             </span>
             {reality && (
               <span className={`tone-pill ${reality.returnPct >= 0 ? 'tone-safe' : 'tone-danger'}`}>
@@ -208,32 +221,30 @@ export function PriceHistoryChart({
               )}
             </svg>
             <div className="chart-axis-labels tabular">
-              <span>{formatAxisDate(points[0].timestamp, timeframe)}</span>
+              <span>{formatAxisDate(points[0].timestamp, timeframe, lang)}</span>
               <span>
-                Range: {formatUsd(chartGeom.min)} – {formatUsd(chartGeom.max)}
+                {t.chartRange}: {formatUsd(chartGeom.min)} – {formatUsd(chartGeom.max)}
               </span>
-              <span>{formatAxisDate(points[points.length - 1].timestamp, timeframe)}</span>
+              <span>{formatAxisDate(points[points.length - 1].timestamp, timeframe, lang)}</span>
             </div>
           </div>
 
           {reality && (
             <div className="reality-strip">
               <div className="reality-stat">
-                <span>$100 {timeframe.toUpperCase()} ago</span>
+                <span>{t.chart100Label(timeframe.toUpperCase())}</span>
                 <strong className="tabular">{formatUsd(reality.valueOf100Usd)}</strong>
               </div>
               <div className="reality-stat">
-                <span>Volatility</span>
-                <strong>{reality.volatilityLabel}</strong>
+                <span>{t.chartVolLabel}</span>
+                <strong>{volText}</strong>
               </div>
               <p className="reality-copy">{reality.plainSummary}</p>
             </div>
           )}
         </>
       ) : (
-        <p className="muted-note">
-          Historical candles are not yet available for this pool on CoinGecko Onchain.
-        </p>
+        <p className="muted-note">{t.chartEmpty}</p>
       )}
     </section>
   );

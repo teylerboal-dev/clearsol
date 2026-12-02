@@ -5,7 +5,9 @@ import {
   ArrowRight,
   Bookmark,
   Flame,
+  Globe,
   Loader2,
+  QrCode,
   Search,
   Settings2,
   ShieldCheck,
@@ -21,6 +23,7 @@ import {
   fetchTrendingSolanaTokens,
   searchSolanaTokens,
 } from './lib/coingecko';
+import { COPY, detectInitialLang, persistLang, type Lang } from './lib/i18n';
 import { inspectSolanaAddress } from './lib/inspect';
 import {
   formatCompactUsd,
@@ -40,15 +43,23 @@ import type {
 } from './lib/types';
 import { TokenReportView } from './components/TokenReportView';
 import { WalletReportView } from './components/WalletReportView';
+import { SolanaPayCard } from './components/SolanaPayCard';
 
-const QUICK_EXAMPLES = [
-  { label: 'BONK', sub: 'Token', address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' },
-  { label: 'JUP', sub: 'Token', address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' },
-  { label: 'USDC', sub: 'Stablecoin', address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' },
-  { label: "Toly's Wallet", sub: 'Wallet', address: '86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY' },
+type HomeTaskMode = 'coin' | 'wallet' | 'pay';
+
+const SAMPLE_WALLET = '86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY';
+
+const COIN_EXAMPLES = [
+  { label: 'BONK', subEn: 'Meme coin', subZh: '热门模因币', address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' },
+  { label: 'JUP', subEn: 'Jupiter', subZh: '主流币', address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' },
+  { label: 'USDC', subEn: 'US Dollar coin', subZh: '美元稳定币', address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' },
 ];
 
 export default function App() {
+  const [lang, setLang] = useState<Lang>(() => detectInitialLang());
+  const t = COPY[lang];
+
+  const [taskMode, setTaskMode] = useState<HomeTaskMode>('coin');
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [searchingNames, setSearchingNames] = useState(false);
@@ -79,7 +90,12 @@ export default function App() {
     solanaRpcUrl: '',
   });
 
-  // Load SOL market ticker & Trending feed on mount (lazy-load Just Launched on tab switch to keep API calls lean)
+  const switchLang = () => {
+    const next: Lang = lang === 'en' ? 'zh' : 'en';
+    setLang(next);
+    persistLang(next);
+  };
+
   useEffect(() => {
     let active = true;
     setLoadingDiscovery(true);
@@ -116,7 +132,6 @@ export default function App() {
     };
   }, [discoveryTab, newPools.length, settings]);
 
-  // Refresh live prices for saved Watchlist tokens
   useEffect(() => {
     const tokenMints = watchlist.filter((w) => w.kind === 'token').map((w) => w.address);
     if (tokenMints.length === 0) return;
@@ -136,10 +151,9 @@ export default function App() {
     };
   }, [watchlist, settings]);
 
-  // Debounced live token search by name or symbol
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2 || isValidSolanaAddress(trimmed)) {
+    if (taskMode !== 'coin' || trimmed.length < 2 || isValidSolanaAddress(trimmed)) {
       setSuggestions([]);
       setSearchingNames(false);
       return;
@@ -165,9 +179,8 @@ export default function App() {
       active = false;
       clearTimeout(timer);
     };
-  }, [query, settings]);
+  }, [query, taskMode, settings]);
 
-  // Close autocomplete dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
@@ -227,7 +240,6 @@ export default function App() {
       await runInspect(trimmed);
       return;
     }
-    // If user typed a token name/symbol like "bonk" or "jupiter" and pressed Enter, resolve top match!
     if (suggestions.length > 0) {
       await runInspect(suggestions[0].mint);
       return;
@@ -240,13 +252,11 @@ export default function App() {
         await runInspect(found[0].mint);
       } else {
         setLoading(false);
-        setError(
-          `No Solana token found matching "${trimmed}". Try a token symbol like BONK, JUP, WIF — or paste a full Solana address.`,
-        );
+        setError(t.noTokenMatch(trimmed));
       }
     } catch {
       setLoading(false);
-      setError('Could not search right now. Paste a Solana address directly or try again.');
+      setError(t.searchErr);
     }
   };
 
@@ -285,7 +295,7 @@ export default function App() {
         : {
             address: result.address,
             kind: 'wallet' as const,
-            label: `Wallet ${shortenAddress(result.address, 4)}`,
+            label: `${t.walletTitle} ${shortenAddress(result.address, 4)}`,
             symbol: 'WALLET',
             imageUrl: null,
           };
@@ -327,35 +337,42 @@ export default function App() {
 
             <button
               type="button"
+              className="btn-outline"
+              onClick={switchLang}
+              title="Switch English / 中文"
+            >
+              <Globe size={15} />
+              <span>{lang === 'en' ? '中文' : 'EN'}</span>
+            </button>
+
+            <button
+              type="button"
               className={settingsOpen ? 'btn-outline active-outline' : 'btn-outline'}
               onClick={() => setSettingsOpen((o) => !o)}
               aria-expanded={settingsOpen}
               title="CoinGecko Pro API & Solana RPC settings"
             >
               <Settings2 size={15} />
-              <span className="hide-xs">API</span>
+              <span className="hide-xs">{t.apiBtn}</span>
             </button>
 
             <button type="button" className="btn-ink" onClick={handleConnectWallet}>
               <Wallet size={15} />
-              <span>{connectedWallet ? shortenAddress(connectedWallet, 4) : 'Connect Wallet'}</span>
+              <span>{connectedWallet ? shortenAddress(connectedWallet, 4) : t.connectWallet}</span>
             </button>
           </div>
         </div>
 
-        {/* Non-modal inline API & Network Settings Bar */}
         {settingsOpen && (
           <div className="settings-drawer">
             <div className="container settings-inner">
               <div className="settings-intro">
-                <strong>Optional API &amp; RPC Keys</strong>
-                <span>
-                  Works out of the box with zero keys. Add a CoinGecko Pro Analyst key or custom RPC for higher rate limits (kept in browser memory only).
-                </span>
+                <strong>{t.settingsTitle}</strong>
+                <span>{t.settingsDesc}</span>
               </div>
               <div className="settings-fields">
                 <label className="field-inline">
-                  <span>CoinGecko Pro Key</span>
+                  <span>{t.cgKeyLabel}</span>
                   <input
                     type="password"
                     value={settings.coingeckoProKey}
@@ -366,7 +383,7 @@ export default function App() {
                   />
                 </label>
                 <label className="field-inline">
-                  <span>Custom Solana RPC</span>
+                  <span>{t.rpcLabel}</span>
                   <input
                     type="url"
                     value={settings.solanaRpcUrl}
@@ -380,14 +397,14 @@ export default function App() {
                     className="btn-outline"
                     onClick={() => setSettings({ coingeckoProKey: '', solanaRpcUrl: '' })}
                   >
-                    Reset
+                    {t.reset}
                   </button>
                   <button
                     type="button"
                     className="btn-ink"
                     onClick={() => setSettingsOpen(false)}
                   >
-                    Done
+                    {t.done}
                   </button>
                 </div>
               </div>
@@ -401,7 +418,7 @@ export default function App() {
           <div className="back-bar">
             <button type="button" className="back-link" onClick={resetHome}>
               <ArrowLeft size={15} />
-              <span>Back to Solana Discovery</span>
+              <span>{t.backHome}</span>
             </button>
           </div>
         )}
@@ -409,106 +426,176 @@ export default function App() {
         <section className={`hero ${result ? 'hero-compact' : ''}`}>
           {!result && (
             <>
-              <h1 className="hero-title">
-                Check any Solana token or wallet in plain English.
-              </h1>
-              <p className="hero-lead">
-                Search by name, symbol, or address to verify on-chain permissions, inspect live price history and swap slippage, or create a 1-tap Solana Pay QR code.
-              </p>
+              <h1 className="hero-title">{t.heroTitle}</h1>
+              <p className="hero-lead">{t.heroLead}</p>
+
+              {/* 3 Crystal-Clear Everyday Action Modes */}
+              <div className="task-modes" role="tablist" aria-label="Choose what you want to do">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={taskMode === 'coin'}
+                  className={taskMode === 'coin' ? 'task-mode active' : 'task-mode'}
+                  onClick={() => setTaskMode('coin')}
+                >
+                  <ShieldCheck size={18} />
+                  <div>
+                    <strong>{t.modeCoin}</strong>
+                    <span>{t.modeCoinSub}</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={taskMode === 'wallet'}
+                  className={taskMode === 'wallet' ? 'task-mode active' : 'task-mode'}
+                  onClick={() => setTaskMode('wallet')}
+                >
+                  <Wallet size={18} />
+                  <div>
+                    <strong>{t.modeWallet}</strong>
+                    <span>{t.modeWalletSub}</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={taskMode === 'pay'}
+                  className={taskMode === 'pay' ? 'task-mode active' : 'task-mode'}
+                  onClick={() => setTaskMode('pay')}
+                >
+                  <QrCode size={18} />
+                  <div>
+                    <strong>{t.modePay}</strong>
+                    <span>{t.modePaySub}</span>
+                  </div>
+                </button>
+              </div>
             </>
           )}
 
-          <div className="search-wrap" ref={searchWrapRef}>
-            <form className="search-bar" onSubmit={handleSubmit}>
-              <Search size={18} className="search-icon" />
-              <input
-                type="text"
-                value={query}
-                onFocus={() => {
-                  if (suggestions.length > 0) setDropdownOpen(true);
-                }}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search a token name (e.g. BONK, JUP, PENGU) or paste any Solana address…"
-                aria-label="Search Solana token name or paste address"
-                spellCheck={false}
-                autoComplete="off"
-              />
-              {searchingNames && <Loader2 size={16} className="spin muted-spin" />}
-              {query && (
-                <button
-                  type="button"
-                  className="clear-btn"
-                  onClick={() => {
-                    setQuery('');
-                    setSuggestions([]);
-                    setDropdownOpen(false);
-                  }}
-                  aria-label="Clear search"
-                >
-                  <X size={15} />
-                </button>
-              )}
-              <button type="submit" className="btn-check" disabled={loading || !query.trim()}>
-                {loading ? <Loader2 size={15} className="spin" /> : 'Inspect'}
-              </button>
-            </form>
-
-            {dropdownOpen && suggestions.length > 0 && (
-              <div className="autocomplete-menu" role="listbox" aria-label="Solana token matches">
-                {suggestions.map((s) => (
-                  <button
-                    key={s.mint}
-                    type="button"
-                    role="option"
-                    className="autocomplete-row"
-                    onClick={() => void runInspect(s.mint)}
-                  >
-                    <div className="ac-left">
-                      {s.imageUrl ? (
-                        <img
-                          src={s.imageUrl}
-                          alt={s.symbol}
-                          width={28}
-                          height={28}
-                          className="mini-avatar"
-                        />
-                      ) : (
-                        <div className="mini-avatar fallback-avatar">{s.symbol.slice(0, 2)}</div>
-                      )}
-                      <div>
-                        <div className="ac-title">
-                          <strong>{s.symbol}</strong>
-                          <span>{s.name}</span>
-                        </div>
-                        <div className="ac-mint mono">{shortenAddress(s.mint, 6)}</div>
-                      </div>
-                    </div>
-                    <div className="ac-right tabular">
-                      {s.priceUsd !== null && <strong>{formatUsd(s.priceUsd)}</strong>}
-                      {s.liquidityUsd !== null && (
-                        <span>Liq {formatCompactUsd(s.liquidityUsd)}</span>
-                      )}
-                    </div>
+          {(result || taskMode !== 'pay') && (
+            <>
+              <div className="search-wrap" ref={searchWrapRef}>
+                <form className="search-bar" onSubmit={handleSubmit}>
+                  <Search size={18} className="search-icon" />
+                  <input
+                    type="text"
+                    value={query}
+                    onFocus={() => {
+                      if (suggestions.length > 0) setDropdownOpen(true);
+                    }}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={
+                      !result && taskMode === 'wallet'
+                        ? t.searchWalletPlaceholder
+                        : t.searchCoinPlaceholder
+                    }
+                    aria-label={t.searchCoinPlaceholder}
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                  {searchingNames && <Loader2 size={16} className="spin muted-spin" />}
+                  {query && (
+                    <button
+                      type="button"
+                      className="clear-btn"
+                      onClick={() => {
+                        setQuery('');
+                        setSuggestions([]);
+                        setDropdownOpen(false);
+                      }}
+                      aria-label="Clear search"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                  <button type="submit" className="btn-check" disabled={loading || !query.trim()}>
+                    {loading ? <Loader2 size={15} className="spin" /> : t.checkBtn}
                   </button>
-                ))}
-              </div>
-            )}
-          </div>
+                </form>
 
-          <div className="examples-row">
-            <span className="examples-label">Quick checks:</span>
-            {QUICK_EXAMPLES.map((ex) => (
-              <button
-                key={ex.address}
-                type="button"
-                className={`example-chip ${query === ex.address ? 'active' : ''}`}
-                onClick={() => void runInspect(ex.address)}
-              >
-                <strong>{ex.label}</strong>
-                <span>{ex.sub}</span>
-              </button>
-            ))}
-          </div>
+                {dropdownOpen && suggestions.length > 0 && (
+                  <div className="autocomplete-menu" role="listbox" aria-label="Solana coin matches">
+                    {suggestions.map((s) => (
+                      <button
+                        key={s.mint}
+                        type="button"
+                        role="option"
+                        className="autocomplete-row"
+                        onClick={() => void runInspect(s.mint)}
+                      >
+                        <div className="ac-left">
+                          {s.imageUrl ? (
+                            <img
+                              src={s.imageUrl}
+                              alt={s.symbol}
+                              width={28}
+                              height={28}
+                              className="mini-avatar"
+                            />
+                          ) : (
+                            <div className="mini-avatar fallback-avatar">{s.symbol.slice(0, 2)}</div>
+                          )}
+                          <div>
+                            <div className="ac-title">
+                              <strong>{s.symbol}</strong>
+                              <span>{s.name}</span>
+                            </div>
+                            <div className="ac-mint mono">{shortenAddress(s.mint, 6)}</div>
+                          </div>
+                        </div>
+                        <div className="ac-right tabular">
+                          {s.priceUsd !== null && <strong>{formatUsd(s.priceUsd)}</strong>}
+                          {s.liquidityUsd !== null && (
+                            <span>
+                              {t.colDepth} {formatCompactUsd(s.liquidityUsd)}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="examples-row">
+                {!result && taskMode === 'wallet' ? (
+                  <button
+                    type="button"
+                    className="example-chip"
+                    onClick={() => void runInspect(SAMPLE_WALLET)}
+                  >
+                    <strong>{t.sampleWalletBtn}</strong>
+                    <span>{t.sampleWalletSub}</span>
+                  </button>
+                ) : (
+                  <>
+                    <span className="examples-label">{t.quickLabel}</span>
+                    {COIN_EXAMPLES.map((ex) => (
+                      <button
+                        key={ex.address}
+                        type="button"
+                        className={`example-chip ${query === ex.address ? 'active' : ''}`}
+                        onClick={() => void runInspect(ex.address)}
+                      >
+                        <strong>{ex.label}</strong>
+                        <span>{lang === 'zh' ? ex.subZh : ex.subEn}</span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className={`example-chip ${query === SAMPLE_WALLET ? 'active' : ''}`}
+                      onClick={() => void runInspect(SAMPLE_WALLET)}
+                    >
+                      <strong>{lang === 'zh' ? '示例钱包' : 'Sample Wallet'}</strong>
+                      <span>{lang === 'zh' ? '真实资产' : 'Real USD'}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
 
           {walletNotice && (
             <div className="banner-msg banner-warn" role="status">
@@ -529,10 +616,24 @@ export default function App() {
           <section className="panel loading-panel">
             <Loader2 size={24} className="spin" />
             <div>
-              <strong>Inspecting Solana Mainnet &amp; CoinGecko live data…</strong>
-              <p>Checking on-chain contract permissions, DEX pool liquidity, and real-time USD prices.</p>
+              <strong>{t.loadingTitle}</strong>
+              <p>{t.loadingSub}</p>
             </div>
           </section>
+        )}
+
+        {!loading && !result && taskMode === 'pay' && (
+          <div className="home-workspace" style={{ marginBottom: 22 }}>
+            <SolanaPayCard
+              defaultRecipient={connectedWallet ?? ''}
+              tokenSymbol="SOL"
+              tokenPriceUsd={solMarket?.priceUsd ?? null}
+              title={t.payStandaloneTitle}
+              subtitle={t.payStandaloneSub}
+              lang={lang}
+              showDemoFill
+            />
+          </div>
         )}
 
         {!loading && result?.kind === 'token' && (
@@ -541,6 +642,7 @@ export default function App() {
             solMarket={solMarket}
             connectedWallet={connectedWallet}
             settings={settings}
+            lang={lang}
             isSaved={isCurrentSaved}
             onToggleSave={handleToggleWatchlist}
             onInspectAddress={(addr) => void runInspect(addr)}
@@ -551,13 +653,13 @@ export default function App() {
           <WalletReportView
             report={result}
             solMarket={solMarket}
+            lang={lang}
             isSaved={isCurrentSaved}
             onToggleSave={handleToggleWatchlist}
             onInspectToken={(mint) => void runInspect(mint)}
           />
         )}
 
-        {/* Home Workspace: Watchlist + Live Long-Tail Solana Discovery Desk */}
         {!loading && !result && (
           <div className="home-workspace">
             {watchlist.length > 0 && (
@@ -566,11 +668,9 @@ export default function App() {
                   <div>
                     <h2 className="panel-title">
                       <Bookmark size={17} />
-                      Your Saved Watchlist
+                      {t.watchlistTitle}
                     </h2>
-                    <p className="panel-sub">
-                      Pinned tokens and wallets saved in your browser with live CoinGecko pricing.
-                    </p>
+                    <p className="panel-sub">{t.watchlistSub}</p>
                   </div>
                 </div>
                 <div className="watchlist-grid">
@@ -618,7 +718,7 @@ export default function App() {
                           type="button"
                           className="icon-btn"
                           onClick={() => removeFromWatchlist(item.address)}
-                          aria-label={`Remove ${item.label} from watchlist`}
+                          aria-label={`Remove ${item.label}`}
                         >
                           <Trash2 size={14} />
                         </button>
@@ -632,15 +732,13 @@ export default function App() {
             <section className="panel discovery-panel">
               <div className="panel-head">
                 <div>
-                  <h2 className="panel-title">Live Long-Tail Solana Desk</h2>
+                  <h2 className="panel-title">{t.discoveryTitle}</h2>
                   <p className="panel-sub">
-                    {discoveryTab === 'trending'
-                      ? 'Active Solana tokens trending on CoinGecko Onchain right now — tap any row for a plain-English safety audit.'
-                      : 'Freshly launched long-tail Solana pools carry the highest risk — inspect mint authority & pool depth before jumping in.'}
+                    {discoveryTab === 'trending' ? t.discoverySubTrending : t.discoverySubNew}
                   </p>
                 </div>
 
-                <div className="segmented" role="tablist" aria-label="Solana discovery feed">
+                <div className="segmented" role="tablist" aria-label="Solana coin feed">
                   <button
                     type="button"
                     role="tab"
@@ -649,7 +747,7 @@ export default function App() {
                     onClick={() => setDiscoveryTab('trending')}
                   >
                     <Flame size={14} />
-                    Trending
+                    {t.tabTrending}
                   </button>
                   <button
                     type="button"
@@ -659,7 +757,7 @@ export default function App() {
                     onClick={() => setDiscoveryTab('new')}
                   >
                     <Sparkles size={14} />
-                    Just Launched
+                    {t.tabNew}
                   </button>
                 </div>
               </div>
@@ -667,20 +765,20 @@ export default function App() {
               {loadingDiscovery ? (
                 <div className="table-loading">
                   <Loader2 size={18} className="spin" />
-                  <span>Loading live Solana pools from CoinGecko Onchain…</span>
+                  <span>{t.loadingPools}</span>
                 </div>
               ) : (
                 <div className="discovery-table-wrap">
                   <table className="discovery-table">
                     <thead>
                       <tr>
-                        <th>Token</th>
-                        <th className="num-col">Live Price</th>
-                        <th className="num-col">24h</th>
-                        <th className="num-col">Liquidity</th>
-                        <th className="num-col hide-sm">24h Volume</th>
+                        <th>{t.colCoin}</th>
+                        <th className="num-col">{t.colPrice}</th>
+                        <th className="num-col">{t.col24h}</th>
+                        <th className="num-col">{t.colDepth}</th>
+                        <th className="num-col hide-sm">{t.colVol}</th>
                         <th className="num-col hide-sm">
-                          {discoveryTab === 'new' ? 'Launched' : 'Top DEX'}
+                          {discoveryTab === 'new' ? t.colLaunched : t.colDex}
                         </th>
                         <th />
                       </tr>
@@ -728,12 +826,12 @@ export default function App() {
                           <td className="num-col hide-sm">{formatCompactUsd(tok.volume24hUsd)}</td>
                           <td className="num-col hide-sm muted-cell">
                             {discoveryTab === 'new'
-                              ? formatIsoAge(tok.poolCreatedAt)
+                              ? formatIsoAge(tok.poolCreatedAt, lang)
                               : tok.dex || 'Solana DEX'}
                           </td>
                           <td className="action-col">
                             <span className="row-cta">
-                              Audit <ArrowRight size={13} />
+                              {t.rowAction} <ArrowRight size={13} />
                             </span>
                           </td>
                         </tr>
@@ -750,14 +848,14 @@ export default function App() {
       <footer className="footer">
         <div className="container footer-inner">
           <span>
-            <strong>ClearSol</strong> — Plain-English Solana Safety, Value &amp; Pay.
+            <strong>ClearSol</strong> — {t.footerTag}
           </span>
           <span>
-            Data powered by{' '}
+            {t.footerAttrPre}{' '}
             <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
               CoinGecko API
             </a>{' '}
-            · On-chain checks via Solana Mainnet RPC · Read-only, never asks for seed phrases.
+            {t.footerAttrPost}
           </span>
         </div>
       </footer>

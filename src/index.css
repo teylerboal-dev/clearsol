@@ -363,10 +363,66 @@ a:hover {
 }
 
 .hero-lead {
-  margin: 0 0 24px;
+  margin: 0 0 22px;
   font-size: 16px;
   color: var(--ink-muted);
   max-width: 62ch;
+}
+
+/* 3 Everyday Task Mode Tabs */
+.task-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.task-mode {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.task-mode svg {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
+
+.task-mode strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.task-mode span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+.task-mode:hover {
+  border-color: var(--pine);
+  background: var(--surface-warm);
+}
+
+.task-mode.active {
+  border-color: var(--pine);
+  background: var(--pine-bg);
+}
+
+.task-mode.active svg,
+.task-mode.active strong {
+  color: var(--pine);
 }
 
 /* Search + Autocomplete */
@@ -1582,7 +1638,8 @@ a:hover {
   .reality-strip {
     grid-template-columns: 1fr;
   }
-  .watchlist-grid {
+  .watchlist-grid,
+  .task-modes {
     grid-template-columns: 1fr;
   }
   .verdict-right-col {
