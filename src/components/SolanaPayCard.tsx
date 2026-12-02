@@ -20,8 +20,8 @@ export function SolanaPayCard({
   title = 'Request Payment with Solana Pay',
 }: SolanaPayCardProps) {
   const [recipient, setRecipient] = useState(defaultRecipient);
-  const [usdInput, setUsdInput] = useState('10');
-  const [note, setNote] = useState('Coffee split');
+  const [usdInput, setUsdInput] = useState('15');
+  const [note, setNote] = useState('Dinner split');
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -59,9 +59,9 @@ export function SolanaPayCard({
       return;
     }
     QRCode.toDataURL(payUri, {
-      width: 200,
+      width: 220,
       margin: 2,
-      color: { dark: '#0F172A', light: '#FFFFFF' },
+      color: { dark: '#141413', light: '#FFFFFF' },
     })
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
@@ -82,15 +82,15 @@ export function SolanaPayCard({
   };
 
   return (
-    <section className="card pay-card">
-      <div className="card-header-row">
+    <section className="panel">
+      <div className="panel-head">
         <div>
-          <h3 className="card-title">
-            <QrCode size={18} />
+          <h3 className="panel-title">
+            <QrCode size={17} />
             {title}
           </h3>
-          <p className="card-subtitle">
-            Enter a dollar amount — ClearSol converts it at live CoinGecko rates into a scannable Solana Pay QR code.
+          <p className="panel-sub">
+            Type an everyday dollar amount — ClearSol converts it at live CoinGecko rates into a scannable Solana Pay QR code.
           </p>
         </div>
       </div>
@@ -99,12 +99,13 @@ export function SolanaPayCard({
         <div className="pay-fields">
           {!defaultRecipient && (
             <label className="field">
-              <span>Your Solana receiving wallet</span>
+              <span>Receiving Solana wallet</span>
               <input
                 type="text"
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
                 placeholder="Paste your Solana wallet address…"
+                className="mono"
               />
             </label>
           )}
@@ -118,28 +119,31 @@ export function SolanaPayCard({
                 step="any"
                 value={usdInput}
                 onChange={(e) => setUsdInput(e.target.value)}
-                placeholder="10"
+                placeholder="15"
+                className="tabular"
               />
             </label>
             <label className="field">
-              <span>Short note (optional)</span>
+              <span>Note for sender</span>
               <input
                 type="text"
                 value={note}
                 maxLength={48}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Dinner, rent, invoice…"
+                placeholder="Dinner split, invoice…"
               />
             </label>
           </div>
 
-          <div className="conversion-pill">
+          <div className="conversion-bar">
             {tokenAmount !== null ? (
               <>
-                <strong>
+                <strong className="tabular">
                   {formatUsd(parsedUsd)} ≈ {formatTokenAmount(tokenAmount)} {tokenSymbol}
                 </strong>
-                <span>at {formatUsd(tokenPriceUsd)} / {tokenSymbol} via CoinGecko</span>
+                <span className="tabular">
+                  Live rate: {formatUsd(tokenPriceUsd)} / {tokenSymbol} via CoinGecko
+                </span>
               </>
             ) : (
               <span>Enter a positive dollar amount to compute the exact {tokenSymbol} request.</span>
@@ -148,11 +152,11 @@ export function SolanaPayCard({
 
           {payUri && (
             <div className="pay-actions">
-              <button type="button" className="btn-secondary" onClick={handleCopy}>
+              <button type="button" className="btn-outline" onClick={handleCopy}>
                 {copied ? <Check size={15} /> : <Copy size={15} />}
-                {copied ? 'Link Copied' : 'Copy Solana Pay Link'}
+                {copied ? 'Link Copied' : 'Copy Solana Pay URI'}
               </button>
-              <a className="btn-primary-link" href={payUri}>
+              <a className="btn-ink" href={payUri}>
                 <ExternalLink size={15} />
                 Open in Wallet
               </a>
@@ -160,16 +164,16 @@ export function SolanaPayCard({
           )}
         </div>
 
-        <div className="qr-box">
+        <div className="qr-frame">
           {qrDataUrl ? (
             <>
               <img src={qrDataUrl} alt="Solana Pay QR code" width={168} height={168} />
               <span className="qr-caption">Scan with Phantom or Solflare</span>
             </>
           ) : (
-            <div className="qr-placeholder">
-              <QrCode size={32} />
-              <span>Enter a valid Solana wallet to generate QR</span>
+            <div className="qr-empty">
+              <QrCode size={28} />
+              <span>Enter a Solana wallet to generate QR</span>
             </div>
           )}
         </div>

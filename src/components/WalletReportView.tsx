@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import {
+  Bookmark,
+  BookmarkCheck,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -22,10 +24,18 @@ import { SolanaPayCard } from './SolanaPayCard';
 interface WalletReportViewProps {
   report: WalletInspectionResult;
   solMarket: SolMarketData | null;
+  isSaved: boolean;
+  onToggleSave: () => void;
   onInspectToken: (mint: string) => void;
 }
 
-export function WalletReportView({ report, solMarket, onInspectToken }: WalletReportViewProps) {
+export function WalletReportView({
+  report,
+  solMarket,
+  isSaved,
+  onToggleSave,
+  onInspectToken,
+}: WalletReportViewProps) {
   const [copied, setCopied] = useState(false);
   const [showUnverified, setShowUnverified] = useState(false);
 
@@ -37,85 +47,116 @@ export function WalletReportView({ report, solMarket, onInspectToken }: WalletRe
 
   return (
     <div className="report-stack">
-      {/* Wallet Total Value Hero Card */}
-      <section className="card wallet-hero-card">
-        <div className="wallet-hero-top">
-          <div>
-            <div className="token-name-row">
-              <span className="wallet-icon-badge">
-                <Wallet size={20} />
-              </span>
-              <h2>Solana Wallet</h2>
-              <span className="kind-pill">
-                {report.scanMode === 'full-rpc' ? 'Full RPC Scan' : 'Mainnet Core + SOL'}
-              </span>
-            </div>
-            <div className="address-row">
-              <code>{shortenAddress(report.address, 6)}</code>
-              <button type="button" className="icon-btn" onClick={copyAddr} title="Copy wallet address">
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-              </button>
-              <a
-                className="text-link"
-                href={`https://solscan.io/account/${report.address}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Solscan <ExternalLink size={12} />
-              </a>
+      <section className="panel wallet-hero">
+        <div className="verdict-top">
+          <div className="token-identity">
+            <span className="wallet-avatar">
+              <Wallet size={22} />
+            </span>
+            <div>
+              <div className="token-name-row">
+                <h2 className="display-title">Solana Wallet</h2>
+                <span className="symbol-tag">
+                  {report.scanMode === 'full-rpc' ? 'Full RPC Scan' : 'Mainnet Core + SOL'}
+                </span>
+              </div>
+              <div className="address-row">
+                <code className="mono">{shortenAddress(report.address, 6)}</code>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={copyAddr}
+                  title="Copy wallet address"
+                  aria-label="Copy wallet address"
+                >
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                </button>
+                <a
+                  className="inline-link"
+                  href={`https://solscan.io/account/${report.address}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Solscan <ExternalLink size={12} />
+                </a>
+              </div>
             </div>
           </div>
 
-          <div className="wallet-total-box">
-            <span className="wallet-total-label">Estimated Real-Dollar Value</span>
-            <strong className="wallet-total-value">{formatUsd(report.totalValueUsd)}</strong>
-            <span className="wallet-total-sub">
-              {formatTokenAmount(report.solBalance)} SOL + {Math.max(0, report.verifiedHoldings.length - 1)} major SPL tokens
-            </span>
+          <div className="verdict-right-col">
+            <div className="price-callout">
+              <div className="wallet-total-label">Estimated Dollar Value</div>
+              <div className="price-main tabular">{formatUsd(report.totalValueUsd)}</div>
+              <div className="wallet-total-sub tabular">
+                {formatTokenAmount(report.solBalance)} SOL · {Math.max(0, report.verifiedHoldings.length - 1)} SPL tokens
+              </div>
+            </div>
+            <div className="action-row">
+              <button type="button" className="btn-outline" onClick={onToggleSave}>
+                {isSaved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                <span>{isSaved ? 'Watchlisted' : 'Watchlist'}</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Holdings List */}
-      <section className="card">
-        <h3 className="card-title">What’s Inside This Wallet</h3>
-        <p className="card-subtitle">
-          Priced live with CoinGecko. Click <strong>Check safety</strong> on any token for its full plain-English scorecard.
-        </p>
+      {/* Holdings Table */}
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h3 className="panel-title">What’s Inside This Wallet</h3>
+            <p className="panel-sub">
+              Valued live with CoinGecko. Click <strong>Safety check</strong> on any token for its full scorecard and price history.
+            </p>
+          </div>
+        </div>
 
-        <div className="holdings-list">
+        <div className="holdings-rows">
           {report.verifiedHoldings.map((h) => (
             <div key={h.mint} className="holding-row">
               <div className="holding-left">
                 {h.imageUrl ? (
-                  <img className="holding-avatar" src={h.imageUrl} alt={h.symbol} width={36} height={36} />
+                  <img
+                    className="holding-avatar"
+                    src={h.imageUrl}
+                    alt={h.symbol}
+                    width={36}
+                    height={36}
+                  />
                 ) : (
-                  <div className="holding-avatar fallback-avatar">{h.symbol.slice(0, 2).toUpperCase()}</div>
+                  <div className="holding-avatar fallback-avatar">
+                    {h.symbol.slice(0, 2).toUpperCase()}
+                  </div>
                 )}
                 <div>
                   <div className="holding-name">
                     <strong>{h.name}</strong>
-                    <span className="symbol-pill">{h.symbol}</span>
+                    <span className="symbol-tag">{h.symbol.toUpperCase()}</span>
                   </div>
-                  <div className="holding-balance">
-                    {formatTokenAmount(h.balance)} {h.symbol}
+                  <div className="holding-balance tabular">
+                    {formatTokenAmount(h.balance)} {h.symbol.toUpperCase()}
                     {h.priceUsd !== null && ` · ${formatUsd(h.priceUsd)} each`}
                   </div>
                 </div>
               </div>
 
               <div className="holding-right">
-                <div className="holding-usd">{formatUsd(h.valueUsd)}</div>
-                {!h.isNativeSol && (
-                  <button
-                    type="button"
-                    className="btn-ghost-sm"
-                    onClick={() => onInspectToken(h.mint)}
-                  >
-                    <SearchCheck size={14} />
-                    Check safety
-                  </button>
-                )}
+                <div className="holding-usd tabular">{formatUsd(h.valueUsd)}</div>
+                <span className="holding-action-slot">
+                  {!h.isNativeSol ? (
+                    <button
+                      type="button"
+                      className="btn-outline-sm"
+                      onClick={() => onInspectToken(h.mint)}
+                    >
+                      <SearchCheck size={14} />
+                      Safety check
+                    </button>
+                  ) : (
+                    <span className="holding-native-tag">Native SOL</span>
+                  )}
+                </span>
               </div>
             </div>
           ))}
@@ -130,12 +171,12 @@ export function WalletReportView({ report, solMarket, onInspectToken }: WalletRe
             >
               <span>
                 {report.unverifiedHoldings.length} unverified / low-liquidity token
-                {report.unverifiedHoldings.length > 1 ? 's' : ''} hidden to protect you from spam airdrops
+                {report.unverifiedHoldings.length > 1 ? 's' : ''} hidden to keep spam airdrops out of your way
               </span>
               {showUnverified ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
             {showUnverified && (
-              <div className="holdings-list nested-list">
+              <div className="holdings-rows nested-rows">
                 {report.unverifiedHoldings.map((h) => (
                   <div key={h.mint} className="holding-row">
                     <div className="holding-left">
@@ -143,16 +184,16 @@ export function WalletReportView({ report, solMarket, onInspectToken }: WalletRe
                       <div>
                         <div className="holding-name">
                           <strong>{h.name}</strong>
-                          <span className="symbol-pill">{h.symbol}</span>
+                          <span className="symbol-tag">{h.symbol}</span>
                         </div>
-                        <div className="holding-balance">
+                        <div className="holding-balance mono">
                           {formatTokenAmount(h.balance)} · {shortenAddress(h.mint, 5)}
                         </div>
                       </div>
                     </div>
                     <button
                       type="button"
-                      className="btn-ghost-sm"
+                      className="btn-outline-sm"
                       onClick={() => onInspectToken(h.mint)}
                     >
                       <SearchCheck size={14} />
@@ -166,7 +207,7 @@ export function WalletReportView({ report, solMarket, onInspectToken }: WalletRe
         )}
       </section>
 
-      {/* Solana Pay Request Card pre-filled with this wallet */}
+      {/* Solana Pay Request Card */}
       <SolanaPayCard
         defaultRecipient={report.address}
         tokenSymbol="SOL"
@@ -174,15 +215,19 @@ export function WalletReportView({ report, solMarket, onInspectToken }: WalletRe
         title="Request SOL to This Wallet (Solana Pay)"
       />
 
-      {/* Plain-English Recent Activity */}
-      <section className="card">
-        <h3 className="card-title">Recent On-Chain Activity</h3>
-        <p className="card-subtitle">Latest confirmed receipts directly from Solana Mainnet.</p>
+      {/* Recent On-Chain Receipts */}
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h3 className="panel-title">Recent Confirmed Receipts</h3>
+            <p className="panel-sub">Latest finalized transactions directly from Solana Mainnet.</p>
+          </div>
+        </div>
 
         {report.recentActivity.length === 0 ? (
-          <p className="empty-note">No recent transactions found on Solana Mainnet for this wallet.</p>
+          <p className="muted-note">No recent transactions found on Solana Mainnet for this wallet.</p>
         ) : (
-          <div className="activity-list">
+          <div className="activity-rows">
             {report.recentActivity.map((tx) => (
               <div key={tx.signature} className="activity-row">
                 <div className="activity-left">
@@ -195,8 +240,8 @@ export function WalletReportView({ report, solMarket, onInspectToken }: WalletRe
                     <div className="activity-title">
                       {tx.status === 'confirmed' ? 'Confirmed Transaction' : 'Failed Transaction'}
                     </div>
-                    <div className="activity-sub">
-                      <code>{shortenAddress(tx.signature, 8)}</code>
+                    <div className="activity-sub mono">
+                      {shortenAddress(tx.signature, 8)}
                       {tx.memo ? ` · ${tx.memo}` : ''}
                     </div>
                   </div>
@@ -204,7 +249,7 @@ export function WalletReportView({ report, solMarket, onInspectToken }: WalletRe
                 <div className="activity-right">
                   <span className="activity-time">{formatRelativeTime(tx.blockTime)}</span>
                   <a
-                    className="text-link"
+                    className="inline-link"
                     href={`https://solscan.io/tx/${tx.signature}`}
                     target="_blank"
                     rel="noreferrer"

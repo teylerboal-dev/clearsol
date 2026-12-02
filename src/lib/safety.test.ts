@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseHoneypotFlag } from './coingecko';
 import {
+  buildPlainEnglishReceipt,
+  computePriceReality,
+  estimateSwapImpact,
   evaluateTokenSafety,
   formatCompactUsd,
   formatTokenAmount,
@@ -12,7 +15,7 @@ import {
   deriveAssociatedTokenAddress,
   isValidSolanaAddress,
 } from './solana';
-import type { CoinGeckoTokenData, OnchainMintInfo } from './types';
+import type { CoinGeckoTokenData, OhlcvPoint, OnchainMintInfo } from './types';
 
 const baseMint: OnchainMintInfo = {
   address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
@@ -42,8 +45,10 @@ const baseMarket: CoinGeckoTokenData = {
   isHoneypot: false,
   holdersCount: 750_000,
   top10HoldersPct: 22,
+  topPoolAddress: '31p1hptjhFo6ZD8oBqkfutNXQKGGPyi7YcEAfsyKW777',
   topPoolName: 'BONK / SOL',
   topPoolDex: 'Raydium',
+  topPoolLiquidityUsd: 1_450_000,
   txns24hBuys: 4100,
   txns24hSells: 3900,
   website: 'https://bonkcoin.com',
@@ -108,7 +113,7 @@ describe('evaluateTokenSafety', () => {
     expect(report.score).toBeLessThanOrEqual(15);
   });
 
-  it('parses GeckoTerminal string/boolean is_honeypot values without false positives on "unknown" or "no"', () => {
+  it('parses GeckoTerminal string/boolean is_honeypot values without false positives', () => {
     expect(parseHoneypotFlag('unknown')).toBe(false);
     expect(parseHoneypotFlag('no')).toBe(false);
     expect(parseHoneypotFlag(false)).toBe(false);
@@ -119,8 +124,47 @@ describe('evaluateTokenSafety', () => {
   });
 });
 
+describe('computePriceReality & estimateSwapImpact', () => {
+  it('computes accurate $100 reality check and volatility band from OHLCV candles', () => {
+    const candles: OhlcvPoint[] = [
+      { timestamp: 1000, open: 1.0, high: 1.05, low: 0.95, close: 1.02, volume: 1000 },
+      { timestamp: 2000, open: 1.02, high: 1.3, low: 0.98, close: 1.25, volume: 2000 },
+    ];
+    const stats = computePriceReality(candles, '7d', 'JUP');
+    expect(stats).not.toBeNull();
+    expect(stats!.valueOf100Usd).toBeCloseTo(125, 2);
+    expect(stats!.returnPct).toBeCloseTo(25, 2);
+    expect(stats!.volatilityLabel).toBe('High Volatility');
+    expect(stats!.plainSummary).toContain('$125.00');
+  });
+
+  it('warns clearly when a swap is large relative to thin pool liquidity', () => {
+    const lowImpact = estimateSwapImpact(100, 0.25, 4_000_000, 72, 'JUP');
+    expect(lowImpact?.severity).toBe('low');
+    expect(lowImpact?.tokensReceived).toBe(400);
+
+    const highImpact = estimateSwapImpact(1000, 0.01, 20_000, 72, 'THIN');
+    expect(highImpact?.severity).toBe('high');
+    expect(highImpact!.estimatedImpactPct!).toBeGreaterThan(5);
+  });
+
+  it('builds a clean plain-English shareable safety receipt', () => {
+    const safety = evaluateTokenSafety(baseMint, baseMarket);
+    const text = buildPlainEnglishReceipt({
+      kind: 'token',
+      address: baseMint.address,
+      mint: baseMint,
+      market: baseMarket,
+      safety,
+    });
+    expect(text).toContain('Bonk (BONK)');
+    expect(text).toContain('100/100');
+    expect(text).toContain('Revoked (Safe)');
+  });
+});
+
 describe('Solana helpers & Solana Pay URI', () => {
-  it('validates real Base58 Solana addresses and rejects garbage', () => {
+  it('validates real Base58 Solana addresses and rejects non-Solana addresses', () => {
     expect(isValidSolanaAddress('86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY')).toBe(true);
     expect(isValidSolanaAddress('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263')).toBe(true);
     expect(isValidSolanaAddress('0x9508d2c849fc455d35db29d7992c024144e0ea57')).toBe(false);

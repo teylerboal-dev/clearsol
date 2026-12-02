@@ -1,84 +1,80 @@
-# ClearSol — Plain-English Solana Safety & Real-Dollar Value Companion
+# ClearSol — Plain-English Solana Safety, Value & Pay
 
-**Understand any Solana token or wallet in plain English — before you send, accept, or swap.**
+**Search any Solana token or wallet by name or address — get a plain-English safety scorecard, interactive price history, before-you-swap slippage check, side-by-side comparison, and 1-tap Solana Pay QR code.**
 
-- **Live Demo:** [https://teylerboal-dev.github.io/clearsol/](https://teylerboal-dev.github.io/clearsol/)
+- **Live App:** [https://teylerboal-dev.github.io/clearsol/](https://teylerboal-dev.github.io/clearsol/)
 - **Track:** CoinGecko × Superteam Earn — *Long Tail Solana: Consumer Apps*
-- **Zero Friction:** Works out of the box with no wallet required, no crypto jargon, and no API key needed (with built-in optional CoinGecko Pro Analyst API key support).
+- **Zero Setup:** Works live out of the box with no wallet required, no crypto jargon, and no API key needed (with built-in optional CoinGecko Pro Analyst API key support).
 
 ---
 
-## Why ClearSol?
+## What ClearSol Solves for Everyday Solana Users
 
-Everyday users and newcomers to Solana face three recurring headaches:
-1. **Cryptic block explorers** — Checking whether a token creator can still mint unlimited supply or freeze wallets requires digging through hex fields and raw accounts.
-2. **Unclear real-dollar value** — Receiving "500,000 tokens" or paying in SOL makes it hard to tell what an amount is actually worth in US dollars.
-3. **Clunky payment requests** — Splitting a \$15 dinner or invoice on Solana shouldn't require manually dividing by live SOL prices.
-
-**ClearSol** solves all three on one calm, single-input screen:
-- Paste **any Solana address** (or connect Phantom/Solflare) — ClearSol automatically detects on Solana Mainnet whether it is an **SPL Token Mint** or a **Solana Wallet**.
-- For tokens: shows a **0–100 Plain-English Safety Scorecard** (5 human-readable checks combining live Solana Mainnet contract authorities + CoinGecko Onchain DEX liquidity, volume, and honeypot signals) plus an instant **USD ↔ Token Value Calculator**.
-- For wallets: shows **Total Real-Dollar Value** across SOL and SPL holdings, separates suspicious unverified/dust tokens from trusted assets, shows **recent confirmed Mainnet receipts**, and builds a **1-Tap Solana Pay QR code** from any US dollar amount.
+1. **Search by name, not 44-character hashes** — Live CoinGecko Onchain autocomplete lets newcomers type `"jup"`, `"bonk"`, or `"pengu"` and pick the verified mint directly, or paste any Solana token or wallet address.
+2. **Plain-English Safety Scorecard (0–100)** — Verifies live Solana Mainnet `mintAuthority` and `freezeAuthority` alongside CoinGecko DEX liquidity, 24h two-way volume, trust score, and honeypot signals — with context-aware handling for regulated stablecoins (USDC, USDT, PYUSD).
+3. **Interactive Price Chart + "$100 Reality Check"** — Real `24H` / `7D` / `30D` interactive price history with hover scrub and a plain-English volatility summary (*"If you put \$100 into JUP 7 days ago, it would be worth \$110.43 today…"*).
+4. **Before You Swap — Dollar & Slippage Check** — Enter any everyday dollar amount (`$25` / `$100` / `$500` / `$2,500`) to see exact tokens received, SOL equivalent, and estimated pool price impact before opening a DEX.
+5. **Side-by-Side Token Comparison** — Compare any two Solana tokens across safety score, on-chain permissions, pool liquidity, 24h volume, and holders with an instant plain-English takeaway.
+6. **Live Long-Tail Discovery Desk & Browser Watchlist** — Explore both **Trending** and **Just Launched** long-tail Solana pools, pin favorites to a persistent Watchlist with live CoinGecko pricing, or inspect any Solana wallet with a built-in **1-tap Solana Pay QR generator**.
 
 ---
 
 ## Screenshots
 
-| Home & Live Trending on Solana | Token Safety Scorecard (BONK · 100/100) |
+| Home & Live Long-Tail Solana Discovery Desk | Token Safety, Interactive Chart & $100 Reality Check |
 | :---: | :---: |
-| ![ClearSol Home](docs/screenshots/01-home.png) | ![BONK Plain-English Safety Scorecard](docs/screenshots/02-bonk-safety.png) |
+| ![ClearSol Home](docs/screenshots/01-home.png) | ![JUP Safety & Interactive Chart](docs/screenshots/02-token-chart-safety.png) |
 
-| Regulated Stablecoin Awareness (USDC · 95/100) | Wallet Real-Dollar Value & Solana Pay QR |
+| Before You Swap Slippage & Side-by-Side Compare | Real-Dollar Wallet Overview & Solana Pay QR |
 | :---: | :---: |
-| ![USDC Stablecoin Report](docs/screenshots/03-usdc-stablecoin.png) | ![Wallet Overview and Solana Pay QR](docs/screenshots/04-wallet-solanapay.png) |
+| ![Swap Check & Compare](docs/screenshots/03-swap-and-compare.png) | ![Wallet Overview and Solana Pay QR](docs/screenshots/04-wallet-solanapay.png) |
 
 ---
 
 ## How CoinGecko API is Used
 
-ClearSol uses both **CoinGecko Core API** and **CoinGecko Onchain DEX API** (with visible *"Data powered by CoinGecko API"* attribution in the UI):
+ClearSol integrates both **CoinGecko Core API** and **CoinGecko Onchain DEX API** (with visible *"Data powered by CoinGecko API"* attribution):
 
 | Feature | CoinGecko Endpoint | Purpose |
 | :--- | :--- | :--- |
-| Live SOL ticker & USD↔SOL Solana Pay conversion | `/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true&include_market_cap=true` | Real-time SOL price, 24h % change, and exact SOL conversion for dollar-denominated Solana Pay QR requests |
-| Wallet holdings real-dollar valuation | `/simple/price?ids=...&vs_currencies=usd` + `/onchain/networks/solana/tokens/multi/{mints}` | Instant USD valuation for major Solana tokens and long-tail SPL assets |
-| Token safety & market depth | `/onchain/networks/solana/tokens/{mint}`, `/tokens/{mint}/info`, `/tokens/{mint}/pools` | Live pool liquidity, 24h volume, 24h buy/sell counts, DEX venue, holder count, CoinGecko listing & `gt_score`, and honeypot flag parsing |
-| Live home discovery strip | `/onchain/networks/solana/trending_pools?include=base_token` | Shows 5 live trending Solana tokens users can safety-check in 1 click |
+| Live SOL ticker & Solana Pay conversion | `/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true&include_market_cap=true` | Live header ticker and USD → SOL conversion for scannable Solana Pay QR codes |
+| Live name & symbol search autocomplete | `/onchain/search/pools?query={q}&network=solana&include=base_token` | Lets beginners search any Solana token by name or symbol with live price & liquidity previews |
+| Token safety, DEX depth & metadata | `/onchain/networks/solana/tokens/{mint}?include=top_pools`, `/tokens/{mint}/info`, fallback `/coins/solana/contract/{mint}` | Real-time pool liquidity, 24h volume, buys/sells, DEX venue, holder count, `gt_score`, and honeypot flag parsing |
+| Interactive 24H / 7D / 30D price history | `/coins/{id}/market_chart` + `/onchain/networks/solana/pools/{pool}/ohlcv/{hour\|day}` | Interactive SVG chart, hover scrub readout, and "$100 Reality Check" volatility summary |
+| Live Long-Tail Solana Discovery Desk | `/onchain/networks/solana/trending_pools` & `/networks/solana/new_pools` | Surfaces live trending and freshly launched long-tail Solana pools for 1-click safety audits |
+| Wallet & Watchlist real-dollar pricing | `/simple/price` + `/onchain/networks/solana/tokens/multi/{mints}` | Real-time USD valuation for verified wallet holdings and saved Watchlist items |
 
-- **Pro Analyst API Support:** Supports `VITE_COINGECKO_PRO_API_KEY` (via `.env` or the in-app **API** settings dialog, kept in memory only and never committed) to route requests to `https://pro-api.coingecko.com/api/v3` and `https://pro-api.coingecko.com/api/v3/onchain/...` using `x-cg-pro-api-key`.
-- **Zero-Key Out-of-the-Box Fallback:** Automatically falls back to CoinGecko Public API + GeckoTerminal Onchain API with a 45-second in-memory TTL cache so judges and users can test the live deployment immediately with zero setup.
+- **Pro Analyst API Support:** Supports `VITE_COINGECKO_PRO_API_KEY` (via `.env` or the in-app **API** settings bar, stored in browser memory only and never committed) routing to `pro-api.coingecko.com/api/v3` using `x-cg-pro-api-key`.
+- **Resilient Zero-Key Fallback:** Uses CoinGecko Public + GeckoTerminal Onchain APIs with client-side pacing, 60-second TTL caching, and automatic CoinGecko Core fallback so live deployments stay responsive with zero setup.
 
 ---
 
 ## How Solana is Used
 
-ClearSol connects directly to **Solana Mainnet** (zero mocked data):
+ClearSol connects directly to **Solana Mainnet** with zero mocked data:
 
-1. **Automatic On-Chain Classification & SPL Mint Inspection (`getAccountInfo` with `jsonParsed`)**: Detects whether any pasted Base58 address is an SPL Token Mint or a Wallet, and reads live `mintAuthority`, `freezeAuthority`, `supply`, and `decimals` straight from Solana Mainnet. Includes regulated stablecoin context (USDC / USDT / PYUSD) so newcomers get accurate guidance instead of false alarms.
-2. **Real Wallet Balances & Deterministic ATA Resolution (`@solana/web3.js`)**: Fetches live native SOL (`getBalance`), derives Associated Token Addresses via `PublicKey.findProgramAddressSync` (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` + `ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL`), and batch-queries `getMultipleAccounts` (chunked for public CORS RPC compatibility, with automatic full `getTokenAccountsByOwner` upgrade when a custom RPC URL is set).
-3. **On-Chain Activity Receipts (`getSignaturesForAddress`)**: Displays latest confirmed/failed Mainnet transactions with human-readable timestamps and Solscan receipt links.
-4. **Wallet Connect & Solana Pay (`solana:` URI Spec)**: Connects Phantom / Solflare / Backpack browser wallets and generates standards-compliant **Solana Pay** QR codes (`solana:<recipient>?amount=...&spl-token=...&label=ClearSol&message=...`) priced live via CoinGecko.
+1. **On-Chain Address Classification & SPL Mint Inspection (`getAccountInfo` `jsonParsed`)**: Automatically distinguishes SPL Token Mints from Wallets and reads live `mintAuthority`, `freezeAuthority`, `supply`, and `decimals` directly from Solana Mainnet.
+2. **Deterministic Wallet Balances (`@solana/web3.js`)**: Queries native SOL (`getBalance`), derives Associated Token Addresses via `PublicKey.findProgramAddressSync`, and batch-reads `getMultipleAccounts` (chunked for public CORS RPCs, upgrading to full `getTokenAccountsByOwner` when a custom RPC URL is configured).
+3. **Confirmed Mainnet Receipts (`getSignaturesForAddress`)**: Displays recent finalized transactions with relative timestamps and direct Solscan receipt links.
+4. **Wallet Connect & Solana Pay (`solana:` URI Spec)**: Connects Phantom / Solflare / Backpack wallets and builds spec-compliant **Solana Pay** QR codes (`solana:<recipient>?amount=...&spl-token=...&label=ClearSol&message=...`) priced live via CoinGecko.
 
 ---
 
 ## Quick Start (Local Development)
 
-### Prerequisites
-- Node.js 20+ and npm
-
-### Setup & Run
 ```bash
 git clone https://github.com/teylerboal-dev/clearsol.git
 cd clearsol
-cp .env.example .env   # optional: works with empty .env
+cp .env.example .env   # optional: works out of the box with empty .env
 npm install
 npm run dev
 ```
 
-### Run Tests & Production Build
+### Tests & Production Build
+
 ```bash
-npm run typecheck   # TypeScript strict check
-npm test            # Vitest unit tests (safety scoring, ATA derivation, Solana Pay URIs, formatters)
+npm run typecheck   # Strict TypeScript check
+npm test            # 12 Vitest unit tests (safety scoring, OHLCV reality check, swap impact, ATA derivation, Solana Pay)
 npm run build       # Production bundle in dist/
 ```
 
